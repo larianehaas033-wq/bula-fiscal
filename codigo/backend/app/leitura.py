@@ -201,7 +201,7 @@ def listar_arquivos(pasta: Path) -> list[dict]:
             continue
         nome = f.name.lower()
         tipo = None
-        if nome.startswith("bula fiscal - ") or nome.startswith("hgl_produtos_"):
+        if nome.startswith(("bula fiscal - ", "hgl_produtos_", "analise do cadastro - ", "cadastro atualizado - ")):
             continue  # resultados gerados pelo próprio programa
         if nome.endswith(".zip"):
             tipo = "Arquivo compactado (XML/SPED)"
@@ -231,7 +231,7 @@ def ler_pasta(pasta: Path) -> tuple[pd.DataFrame, dict]:
         if not f.is_file() or f.name.startswith("~$"):
             continue
         nome = f.name.lower()
-        if nome.startswith("bula fiscal - ") or nome.startswith("hgl_produtos_"):
+        if nome.startswith(("bula fiscal - ", "hgl_produtos_", "analise do cadastro - ", "cadastro atualizado - ")):
             continue
         try:
             if nome.endswith(".zip"):

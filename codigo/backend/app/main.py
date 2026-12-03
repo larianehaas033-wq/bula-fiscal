@@ -105,6 +105,7 @@ class Pedido(BaseModel):
     nome: str | None = None
     gerar_dominio: bool = True
     contas: str = "54,55,55"
+    tipo: str = "analise"   # analise = como está hoje + diagnóstico; atualizacao = como deve ficar (cClassTrib, reforma)
 
 
 def _nome_arquivo(s: str) -> str:
@@ -135,10 +136,18 @@ def analisar(nome: str, ped: Pedido):
     mud = historico.comparar(res["B"], ant)
     ano, mes = comp.split("-")
     rotulo = _nome_arquivo(farm)
-    planilha = p / f"Bula Fiscal - {rotulo} - {mes}-{ano}.xlsx"
-    relatorio.gerar_excel(res, planilha, mud)
+    atualizar = ped.tipo == "atualizacao"
+    if atualizar:
+        planilha = p / f"Cadastro atualizado - {rotulo} - {mes}-{ano}.xlsx"
+        muda = relatorio.gerar_atualizacao(res, planilha)
+    else:
+        planilha = p / f"Analise do cadastro - {rotulo} - {mes}-{ano}.xlsx"
+        relatorio.gerar_analise(res, planilha, mud)
+        muda = None
+    res["resumo"]["tipo"] = ped.tipo
+    res["resumo"]["produtos_que_mudam"] = muda
     arq_dom, avisos_dom = None, []
-    if ped.gerar_dominio and ped.regime != "simples":
+    if atualizar and ped.gerar_dominio and ped.regime != "simples":
         contas = tuple((ped.contas or "54,55,55").replace(" ", "").split(",")[:3])
         txt, avisos_dom = dominio.gerar(res["B"], ident["cnpj"], comp, contas if len(contas) == 3 else ("54", "55", "55"))
         pasta_dom = p / f"HGL_PRODUTOS_{mes}-{ano}"
@@ -151,7 +160,7 @@ def analisar(nome: str, ped: Pedido):
     L = res["L"]
     top = (L.sort_values(["prio", "imp", "val"], ascending=[True, False, False]).head(15)
            [["cod", "desc", "campo", "atual", "certo", "efeito", "val"]].to_dict("records") if len(L) else [])
-    return dict(id=aid, resumo=res["resumo"], planilha=str(planilha), arquivo_dominio=str(arq_dom) if arq_dom else None,
+    return dict(id=aid, tipo=ped.tipo, produtos_que_mudam=muda, resumo=res["resumo"], planilha=str(planilha), arquivo_dominio=str(arq_dom) if arq_dom else None,
                 avisos_dominio=avisos_dom, mudancas=len(mud), comparado_com=ant, principais=top,
                 ncm=res["N"].head(10).to_dict("records"))
 

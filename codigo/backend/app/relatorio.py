@@ -216,3 +216,144 @@ def gerar_excel(res: dict, saida, mudancas: pd.DataFrame | None = None) -> None:
         ws_.page_setup.fitToHeight = 0
         ws_.sheet_properties.pageSetUpPr.fitToPage = True
     wb.save(saida)
+
+
+# ---------------------------------------------------------------------------------------------------------------
+def _icms_txt(cst, aliq, simples):
+    if simples:
+        return f"CSOSN {cst}"
+    try:
+        return f"CST {str(cst).zfill(2)[-2:]}, {float(aliq or 0):g}%"
+    except (TypeError, ValueError):
+        return f"CST {cst}"
+
+
+def gerar_analise(res: dict, saida, mudancas=None) -> None:
+    """Análise do cadastro: como cada produto está hoje nas notas, com o diagnóstico (Resumo, Correções, Conferir...)."""
+    gerar_excel(res, saida, mudancas)
+    wb = openpyxl.load_workbook(saida)
+    rs, B = res["resumo"], res["B"].sort_values("val", ascending=False)
+    simples = rs["regime"] == "simples"
+    ws = wb.create_sheet("Cadastro atual", 1)
+    periodo = ", ".join(pd.to_datetime(m + "-01").strftime("%m/%Y") for m in rs["meses"])
+    H = ["Código", "Código de barras", "Produto", "NCM", "CEST", "CFOP", "ICMS (CSOSN)" if simples else "ICMS", "PIS/Cofins CST",
+         "IBS/CBS CST", "cClassTrib", "Diagnóstico", "Vendas no período", "Nº de vendas"]
+    _topo(ws, len(H), "Análise do cadastro · Como os produtos estão hoje nas notas",
+          f"{rs['farmacia']} · {periodo} · tributação que saiu nas NFC-e/NF-e do mês (a mais usada de cada produto)")
+    _cab(ws, 4, H, [11, 15, 34, 11, 10, 8, 14, 10, 10, 11, 12, 14, 9])
+    for i, x in enumerate(B.itertuples(), 5):
+        _linha(ws, i, [x.cod, x.ean, x.desc, x.ncm_atual, x.cest, x.cfop, _icms_txt(x.icms_atual, x.aliq_atual, simples), x.pc_atual,
+                       x.cst_ibs_atual or "vazio", x.cc_atual or "vazio", x.situacao, x.val, x.nv], i % 2 == 0, moeda=(12,), wrap=False)
+        bg, fg = SIT[x.situacao]
+        ws.cell(i, 11).fill = fill(bg)
+        ws.cell(i, 11).font = Font(name=AR, size=10, bold=True, color=fg)
+    ws.freeze_panes = "D5"
+    ws.auto_filter.ref = f"A4:{get_column_letter(len(H))}{4 + len(B)}"
+    ws.sheet_view.showGridLines = False
+    wb["Resumo"].cell(1, 1).value = "Análise do cadastro · Resumo"
+    wb.save(saida)
+
+
+def gerar_atualizacao(res: dict, saida) -> int:
+    """Cadastro atualizado: como cada produto deve ficar, com cClassTrib e base legal, pronto para a reforma tributária.
+    Devolve quantos produtos mudam."""
+    rs, B = res["resumo"], res["B"].sort_values("val", ascending=False)
+    simples = rs["regime"] == "simples"
+    periodo = ", ".join(pd.to_datetime(m + "-01").strftime("%m/%Y") for m in rs["meses"])
+    sub = f"{rs['farmacia']} · {periodo} · {REGIMES[rs['regime']]} · HGL Gestão Empresarial"
+    conferir = set(res["C"].cod) if len(res["C"]) else set()
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "Cadastro atualizado"
+    H = ["Código", "Código de barras", "Produto", "NCM", "CEST", "ICMS (CSOSN)" if simples else "ICMS CST", "ICMS alíquota",
+         "PIS/Cofins CST", "Natureza da receita", "IBS/CBS CST", "cClassTrib", "Redução IBS/CBS", "O que muda", "Base legal",
+         "Antes de aplicar"]
+    _topo(ws, len(H), "Cadastro atualizado · Como cada produto deve ficar (pronto para a reforma tributária)", sub)
+    _cab(ws, 4, H, [11, 15, 34, 11, 10, 10, 9, 10, 11, 10, 11, 10, 44, 46, 26])
+    muda = 0
+    for i, x in enumerate(B.itertuples(), 5):
+        dif, cols = [], []
+        if str(x.pc) != str(x.pc_atual):
+            dif.append(f"PIS/Cofins {x.pc_atual or 'vazio'} → {x.pc}")
+            cols.append(8)
+        if simples:
+            if str(x.icms_cst) != str(x.icms_atual):
+                dif.append(f"CSOSN {x.icms_atual} → {x.icms_cst}")
+                cols.append(6)
+        else:
+            if str(x.icms_cst).zfill(2)[-2:] != str(x.icms_atual).zfill(2)[-2:]:
+                dif.append(f"ICMS CST {x.icms_atual} → {x.icms_cst}")
+                cols.append(6)
+            try:
+                if abs(float(x.icms_aliq or 0) - float(x.aliq_atual or 0)) > 0.01:
+                    dif.append(f"alíquota {float(x.aliq_atual or 0):g}% → {float(x.icms_aliq or 0):g}%")
+                    cols.append(7)
+            except (TypeError, ValueError):
+                pass
+        if str(x.cc) != str(x.cc_atual):
+            dif.append(f"cClassTrib {x.cc_atual or 'vazio'} → {x.cc}")
+            cols.append(11)
+        if dif:
+            muda += 1
+        lei = "; ".join(t for t in (f"PIS/Cofins: {x.pc_lei}" if x.pc_lei else "", f"IBS/CBS: {x.cc_lei}" if x.cc_lei else "") if t)
+        aviso = "Conferir antes (aba Conferir da Análise)" if x.cod in conferir else ""
+        aliq = "" if simples else (float(x.icms_aliq) / 100 if x.icms_aliq not in ("", None) else "")
+        _linha(ws, i, [x.cod, x.ean, x.desc, x.ncm, x.cest, x.icms_cst, aliq, x.pc, x.nat, x.cst_ibs, x.cc,
+                       (x.red / 100 if x.red not in ("", None) else ""), "; ".join(dif) or "Sem mudança", lei, aviso],
+               i % 2 == 0, wrap=False)
+        ws.cell(i, 7).number_format = "0%"
+        ws.cell(i, 12).number_format = "0%"
+        for c in cols:
+            ws.cell(i, c).fill = fill(GOLDS)
+            ws.cell(i, c).font = Font(name=AR, size=10, bold=True, color=NAVY)
+        if aviso:
+            ws.cell(i, 15).font = Font(name=AR, size=10, bold=True, color="8A5A12")
+    ws.freeze_panes = "D5"
+    ws.auto_filter.ref = f"A4:{get_column_letter(len(H))}{4 + len(B)}"
+    r = wb.create_sheet("Resumo", 0)
+    _topo(r, 4, "Cadastro atualizado · Resumo", sub)
+    for col, w in zip("ABCD", (48, 16, 4, 72)):
+        r.column_dimensions[col].width = w
+    itens = [
+        ("Produtos no cadastro atualizado", len(B), "Todos os produtos vendidos no período."),
+        ("Produtos que mudam", muda, "Células em dourado na aba Cadastro atualizado: é o que precisa ser alterado no sistema."),
+        ("Produtos sem cClassTrib hoje", int((B.cc_atual == "").sum()), "Recebem o cClassTrib de IBS/CBS que a nota vai exigir na reforma tributária."),
+        ("Produtos para conferir antes de aplicar", int(B.cod.isin(conferir).sum()), "Dependem da descrição ou de documento do produto (coluna \"Antes de aplicar\")."),
+    ]
+    for i, (k, v, obs) in enumerate(itens, 4):
+        a = r.cell(i, 1, k)
+        a.font = Font(name=AR, bold=True, size=11, color="5D6480")
+        a.fill = fill(ZEB)
+        a.border = BD
+        b = r.cell(i, 2, v)
+        b.font = Font(name=AR, bold=True, size=12, color=NAVY)
+        b.border = BD
+        o = r.cell(i, 4, obs)
+        o.font = Font(name=AR, size=10, color="5D6480")
+        o.alignment = Alignment(wrap_text=True, vertical="top")
+        r.row_dimensions[i].height = 30
+    notas = [
+        ("Como usar", "A aba Cadastro atualizado é o cadastro de cada produto como deve ficar no sistema da farmácia. As células em dourado são "
+                      "as que mudam. Produtos marcados em \"Antes de aplicar\" precisam de conferência antes da alteração."),
+        ("Reforma tributária", "O cClassTrib e o CST de IBS/CBS são os que a nota fiscal vai trazer em cada produto. "
+                               + ("No Simples Nacional, o preenchimento passa a ser exigido em 2027." if simples else
+                                  "A partir de 2027 a Receita calcula o imposto do mês com esses códigos (apuração assistida).")),
+        ("Responsabilidade", "Recomendação técnica com a base legal indicada em cada linha. A alteração no sistema é feita e conferida pela "
+                             "farmácia ou pelo fornecedor do sistema."),
+    ]
+    for j, (k, t) in enumerate(notas, 4 + len(itens) + 1):
+        r.cell(j, 1, k).font = Font(name=AR, bold=True, size=10, color=NAVY)
+        r.cell(j, 1).alignment = Alignment(vertical="top")
+        r.merge_cells(start_row=j, start_column=2, end_row=j, end_column=4)
+        c = r.cell(j, 2, t)
+        c.font = Font(name=AR, size=10, color="5D6480")
+        c.alignment = Alignment(wrap_text=True, vertical="top")
+        r.row_dimensions[j].height = 42
+    for ws_ in wb.worksheets:
+        ws_.sheet_view.showGridLines = False
+        ws_.page_setup.orientation = "landscape"
+        ws_.sheet_properties.pageSetUpPr.fitToPage = True
+        ws_.page_setup.fitToWidth = 1
+        ws_.page_setup.fitToHeight = 0
+    wb.save(saida)
+    return muda

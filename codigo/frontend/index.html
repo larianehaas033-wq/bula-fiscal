@@ -41,6 +41,9 @@ margin:0;color:var(--txt);font-size:13.5px;cursor:pointer}.reg input{margin:0}
 .mut{color:var(--mut)}.vazio{color:var(--mut);padding:40px;text-align:center}
 .spin{display:inline-block;width:14px;height:14px;border:2px solid #fff;border-top-color:transparent;border-radius:50%;animation:g 1s linear infinite;vertical-align:-2px;margin-right:6px}
 @keyframes g{to{transform:rotate(360deg)}}
+.duas{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:16px}
+.opc{border:1px solid #e3e5ee;border-radius:10px;padding:14px 16px;background:#fafbfd}
+.opc p{font-size:12.5px;color:#5d6480;margin:6px 0 12px;line-height:1.45}
 </style>
 </head>
 <body>
@@ -73,40 +76,46 @@ async function abrirFarm(p){
   try{ident=await post('/api/farmacias/'+p+'/identificar');form()}catch(e){$('#cfgAn').innerHTML='<div class="erro">'+e.message+'</div>'}
 }
 function hist(h){if(!h||!h.length)return'<p class="mut">Nenhuma análise ainda.</p>';
- return'<table><tr><th>Mês</th><th>Regime</th><th>Feita em</th><th>Produtos</th><th>Corrigir</th><th></th></tr>'+h.map(a=>`<tr><td>${mes(a.competencia)}</td><td>${REG[a.regime]||''}</td>
+ return'<table><tr><th>Mês</th><th>Tipo</th><th>Regime</th><th>Feita em</th><th>Produtos</th><th>Corrigir</th><th></th></tr>'+h.map(a=>`<tr><td>${mes(a.competencia)}</td><td>${a.resumo.tipo==='atualizacao'?'Cadastro atualizado':'Análise'}</td><td>${REG[a.regime]||''}</td>
  <td>${(a.criado_em||'').slice(0,16)}</td><td>${N(a.resumo.produtos)}</td><td>${N(a.resumo.corrigir)}</td><td><button onclick='abre(${JSON.stringify(a.planilha)})'>Planilha</button>
  ${a.arquivo_dominio?`<button onclick='abre(${JSON.stringify(a.arquivo_dominio.replace(/[\\\/][^\\\/]+$/,''))})'>Arquivo Domínio</button>`:''}</td></tr>`).join('')+'</table>'}
 function form(){
   const i=ident;
-  $('#cfgAn').innerHTML=`<h3>Gerar a Bula Fiscal</h3>
+  $('#cfgAn').innerHTML=`<h3>Bula Fiscal</h3>
   <div class="linha" style="margin-bottom:14px"><div><label>Farmácia</label><input id="fNome" size="38" value="${(i.nome||atual).replace(/"/g,'&quot;')}"></div>
   <div><label>CNPJ</label><b>${i.cnpj||'não encontrado'}</b></div><div><label>Mês</label><select id="fComp">${(i.meses||[]).map(m=>`<option value="${m}">${mes(m)}</option>`).join('')}</select></div>
   <div><label>Notas</label>${N(i.notas_venda)} de venda · ${N(i.notas_compra)} de compra</div></div>
   <label>Regime tributário ${i.crt?'(CRT '+i.crt+' nas notas'+(i.crt==='3'?': regime normal — escolha Presumido ou Real':'')+')':''}</label>
   <div class="reg">${Object.entries(REG).map(([k,v])=>`<label><input type="radio" name="reg" value="${k}" ${i.regime===k?'checked':''} onchange="dom()">${v}</label>`).join('')}</div>
-  <div class="linha" style="margin-top:14px"><div id="domBox"><label><input type="checkbox" id="fDom" checked> Gerar arquivo de importação para o Domínio (nova vigência no mês)</label>
+  <div class="linha" style="margin-top:14px"><div id="domBox"><label><input type="checkbox" id="fDom" checked> Junto com o cadastro atualizado, gerar o arquivo de importação para o Domínio (nova vigência no mês)</label>
   <label>Contas de estoque (em seu poder, em poder de terceiros, de terceiros)</label><input id="fCont" value="${i.contas||'54,55,55'}" size="12"></div></div>
   ${(i.avisos||[]).length?'<div class="aviso">'+i.avisos.join('<br>')+'</div>':''}
   ${i.notas_compra?'':'<div class="aviso">Sem notas de compra na pasta: a aba NCM x fornecedor e a conferência de ICMS-ST ficam vazias. Baixe na SEFAZ a planilha DF-e de itens das NF-e (destinatária).</div>'}
-  <div style="margin-top:16px"><button class="pri" id="go" onclick="analisar()">Gerar Bula Fiscal</button></div>`;dom()}
+  <div class="duas">
+   <div class="opc"><b>1. Análise do cadastro</b><p>Como cada produto está hoje nas NFC-e/NF-e do mês, com o diagnóstico: o que está certo, o que corrigir e o que conferir.</p>
+    <button class="pri" id="go_analise" onclick="analisar('analise')">Analisar meu cadastro</button></div>
+   <div class="opc"><b>2. Cadastro atualizado</b><p>Como cada produto deve ficar depois das correções, já com cClassTrib e IBS/CBS para a reforma tributária, e a base legal.</p>
+    <button class="ouro" id="go_atualizacao" onclick="analisar('atualizacao')">Gerar cadastro atualizado</button></div></div>`;dom()}
 function dom(){const r=document.querySelector('input[name=reg]:checked');const b=$('#domBox');if(!b)return;
  b.style.opacity=r&&r.value==='simples'?.45:1;$('#fDom').disabled=r&&r.value==='simples'}
-async function analisar(){
+async function analisar(tipo){
   const r=document.querySelector('input[name=reg]:checked');if(!r){alert('Escolha o regime tributário da farmácia.');return}
-  const b=$('#go');b.disabled=true;b.innerHTML='<span class="spin"></span>Analisando…';$('#res').innerHTML='';
-  try{const x=await post('/api/farmacias/'+encodeURIComponent(atual)+'/analisar',{regime:r.value,competencia:$('#fComp').value,nome:$('#fNome').value,
+  const b=$('#go_'+tipo),txt=b.textContent;document.querySelectorAll('.opc button').forEach(e=>e.disabled=true);b.innerHTML='<span class="spin"></span>Analisando…';$('#res').innerHTML='';
+  try{const x=await post('/api/farmacias/'+encodeURIComponent(atual)+'/analisar',{tipo,regime:r.value,competencia:$('#fComp').value,nome:$('#fNome').value,
       gerar_dominio:!$('#fDom').disabled&&$('#fDom').checked,contas:$('#fCont').value});resultado(x);abrirHist()}
   catch(e){$('#res').innerHTML='<div class="erro">'+e.message+'</div>'}
-  b.disabled=false;b.textContent='Gerar Bula Fiscal'}
+  document.querySelectorAll('.opc button').forEach(e=>e.disabled=false);b.textContent=txt}
 async function abrirHist(){const f=await api('/api/farmacias/'+encodeURIComponent(atual));const c=[...document.querySelectorAll('.card')].pop();c.innerHTML='<h3>Histórico</h3>'+hist(f.historico);inicio()}
 function resultado(x){const s=x.resumo,simp=s.regime==='simples';
   const k=(t,v,c)=>`<div class="kpi ${c||''}"><small>${t}</small><b>${v}</b></div>`;
-  $('#res').innerHTML=`<div class="card"><h3>Resultado · ${mes(s.competencia)} · ${REG[s.regime]}</h3><div class="grid">
+  const atu=x.tipo==='atualizacao';
+  $('#res').innerHTML=`<div class="card"><h3>${atu?'Cadastro atualizado':'Análise do cadastro'} · ${mes(s.competencia)} · ${REG[s.regime]}</h3><div class="grid">
+  ${atu?k('Produtos que mudam no cadastro',N(x.produtos_que_mudam),'warn'):''}
   ${k('Vendas analisadas',R(s.vendas))}${k('Produtos vendidos',N(s.produtos))}${k('A corrigir',N(s.corrigir),'bad')}${k('Para conferir',N(s.conferir),'warn')}${k('OK',N(s.ok),'ok')}
   ${simp?k('Receita monofásica (fora do DAS)',R(s.receita_monofasica))+k('Sem cClassTrib (exigido em 2027)',N(s.sem_cclasstrib),'warn'):k('Pago a mais (recuperável)',R(s.pago_mais),'ok')+k('Pago a menos (risco)',R(s.pago_menos),'bad')}
   ${k('NCM diferente do fornecedor',N(s.ncm_divergente)+(s.ncm_divergente_pis?' · '+s.ncm_divergente_pis+' podem mudar PIS':''),'warn')}
   ${x.comparado_com?k('Mudanças desde a análise anterior',N(x.mudancas)):''}</div>
-  <div style="margin-top:16px"><button class="ouro" onclick='abre(${JSON.stringify(x.planilha)})'>Abrir planilha da Bula</button>
+  <div style="margin-top:16px"><button class="ouro" onclick='abre(${JSON.stringify(x.planilha)})'>Abrir planilha ${atu?'do cadastro atualizado':'da análise'}</button>
   ${x.arquivo_dominio?` <button onclick='abre(${JSON.stringify(x.arquivo_dominio.replace(/[\\\/][^\\\/]+$/,''))})'>Abrir pasta do arquivo Domínio</button>`:''}</div>
   ${x.arquivo_dominio?'<p class="mut" style="font-size:12.5px">No Domínio: Utilitários > Importação > Importação Padrão > Leiaute Domínio Sistemas com Separador, apontando para a pasta acima, com "Sobrescrever registros existentes".</p>':''}
   ${(x.avisos_dominio||[]).length?'<div class="aviso">Fora do arquivo Domínio:<br>'+x.avisos_dominio.join('<br>')+'</div>':''}</div>

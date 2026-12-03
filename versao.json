@@ -1,10 +1,11 @@
 {
-  "versao": "1.0.2",
+  "versao": "1.0.3",
   "publicado_em": "2026-12-03",
-  "pacote": "atualizacoes/sistema-1.0.2.zip",
-  "sha256": "f2c923c3279eea1e36ebeba5daaea63a942d2b7fb2fc29387405b7e078192d20",
+  "pacote": "atualizacoes/sistema-1.0.3.zip",
+  "sha256": "e5bcfa92478699438705dfe768f26161f6ca41ec4228ee214751069c27da9230",
   "exige_pacote_completo": false,
   "notas": [
-    "Mais rigor: só aponta erro quando a regra é certa; alíquota zero no Simples e NCM diferente do fornecedor passam a ser pontos para conferir, sem afirmar pago a mais ou a menos"
+    "Duas opções: Análise do cadastro (como está hoje nas NFC-e/NF-e, com diagnóstico) e Cadastro atualizado (como deve ficar, com cClassTrib, IBS/CBS e base legal)",
+    "O arquivo do Domínio agora sai junto com o Cadastro atualizado"
   ]
 }

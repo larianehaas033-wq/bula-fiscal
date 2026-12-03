@@ -312,7 +312,8 @@ def analisar(d: pd.DataFrame, cnpj: str, regime: str, farm: str) -> dict:
         bula.append(dict(cod=cod, ean=ean, desc=desc, ncm=ncm, cest=cest, un=un, fonte=fonte, icms_cst=icms_ok[0], icms_aliq=icms_ok[1],
                          pc=pc_ok, nat=rp["nat"], cst_ibs=(cc_final or "")[:3], cc=cc_final or "",
                          red=(red if red is not None else (0 if cc_final == "000001" else "")), val=round(val, 2), nv=nv,
-                         ncm_atual=ncm, pc_atual=cstp, icms_atual=csti, cc_atual=cc))
+                         ncm_atual=ncm, pc_atual=cstp, icms_atual=csti, cc_atual=cc, aliq_atual=aliq, cst_ibs_atual=cst_b,
+                         cfop=_moda(g.CFOP), pc_lei=rp["lei"], cc_lei=(lei if certo else ""), cc_motivo=motivo))
 
     L, C, B = pd.DataFrame(linhas), pd.DataFrame(conferir), pd.DataFrame(bula)
     ids_corr = set(L.cod) if len(L) else set()
