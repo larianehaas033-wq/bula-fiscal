@@ -55,3 +55,23 @@ def test_dominio_sem_natureza_fica_fora():
                            cc="000001")])
     txt, av = dominio.gerar(B, "1", "2026-11")
     assert "|0100|" not in txt and av
+
+
+def test_simples_aliquota_zero_vai_para_conferir_e_ncm_fornecedor_nao_afirma():
+    import pandas as pd
+    from app.motor import analisar
+    base = dict(cancelada=False, mod="65", tpNF="1", emit="1", dest="", crt="1", cEAN="", CEST="", CFOP="5102", uCom="UN", qCom=1.0,
+                vDesc=0.0, icmsGrp="ICMSSN102", CST_ICMS="102", pICMS=0.0, vICMS=0.0, vBC=0.0, vICMSST=0.0, pPIS=0.0, vPIS=0.0,
+                CST_COF="", vCOF=0.0, CST_IBS="", cClassTrib="", bcIBS=0.0, vCBS=0.0, vIBSUF=0.0, vIBSMun=0.0, fonte="xml",
+                nome_emit="", dhEmi="2026-11-05", nNF="1")
+    d = pd.DataFrame([
+        dict(base, chave="A", cProd="1", xProd="AGUA MINERAL 500ML", NCM="22011000", CST_PIS="06", vProd=10.0),
+        dict(base, chave="B", cProd="2", xProd="VITAFER 109MG", NCM="21069030", CST_PIS="49", vProd=20.0, cEAN="7896004712857"),
+        dict(base, chave="C", emit="9", dest="1", cProd="X", xProd="VITAFER", NCM="30049099", CST_PIS="04", vProd=5.0,
+             cEAN="7896004712857", CFOP="6102"),
+    ])
+    r = analisar(d, "1", "simples", "T")
+    assert not len(r["L"]) or "1" not in set(r["L"].cod)                # água não vira erro
+    assert "1" in set(r["C"].cod)                                        # vai para conferir
+    ef = r["N"].iloc[0].efeito
+    assert "Conferir" in ef and "pago a mais" not in ef

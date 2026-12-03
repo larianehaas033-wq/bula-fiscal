@@ -175,7 +175,7 @@ def gerar_excel(res: dict, saida, mudancas: pd.DataFrame | None = None) -> None:
              "ICMS e PIS/Cofins abaixo do devido. Risco de autuação."),
         ]
     rows += [("Produtos com NCM diferente do fornecedor", rs["ncm_divergente"], "0",
-              f"{rs['ncm_divergente_pis']} mudam o PIS/Cofins. Aba NCM x fornecedor (só aparece com as notas de compra na pasta).")]
+              f"{rs['ncm_divergente_pis']} podem mudar o PIS/Cofins se o NCM do fornecedor estiver certo (conferir). Aba NCM x fornecedor (só aparece com as notas de compra na pasta).")]
     for i, (k, f, nf, obs) in enumerate(rows, 4):
         a = r.cell(i, 1, k)
         a.font = Font(name=AR, bold=True, size=11, color="5D6480")

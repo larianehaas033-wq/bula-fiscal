@@ -1,10 +1,10 @@
 {
-  "versao": "1.0.1",
+  "versao": "1.0.2",
   "publicado_em": "2026-12-03",
-  "pacote": "atualizacoes/sistema-1.0.1.zip",
-  "sha256": "c938fd9334a327d37dd31ce1a64475ef3998a04d12e8653c8166eec739fb24bb",
+  "pacote": "atualizacoes/sistema-1.0.2.zip",
+  "sha256": "f2c923c3279eea1e36ebeba5daaea63a942d2b7fb2fc29387405b7e078192d20",
   "exige_pacote_completo": false,
   "notas": [
-    "Botão para criar a pasta das farmácias quando ela ainda não existe no computador"
+    "Mais rigor: só aponta erro quando a regra é certa; alíquota zero no Simples e NCM diferente do fornecedor passam a ser pontos para conferir, sem afirmar pago a mais ou a menos"
   ]
 }

@@ -104,7 +104,7 @@ function resultado(x){const s=x.resumo,simp=s.regime==='simples';
   $('#res').innerHTML=`<div class="card"><h3>Resultado · ${mes(s.competencia)} · ${REG[s.regime]}</h3><div class="grid">
   ${k('Vendas analisadas',R(s.vendas))}${k('Produtos vendidos',N(s.produtos))}${k('A corrigir',N(s.corrigir),'bad')}${k('Para conferir',N(s.conferir),'warn')}${k('OK',N(s.ok),'ok')}
   ${simp?k('Receita monofásica (fora do DAS)',R(s.receita_monofasica))+k('Sem cClassTrib (exigido em 2027)',N(s.sem_cclasstrib),'warn'):k('Pago a mais (recuperável)',R(s.pago_mais),'ok')+k('Pago a menos (risco)',R(s.pago_menos),'bad')}
-  ${k('NCM diferente do fornecedor',N(s.ncm_divergente)+(s.ncm_divergente_pis?' · '+s.ncm_divergente_pis+' mudam PIS':''),'warn')}
+  ${k('NCM diferente do fornecedor',N(s.ncm_divergente)+(s.ncm_divergente_pis?' · '+s.ncm_divergente_pis+' podem mudar PIS':''),'warn')}
   ${x.comparado_com?k('Mudanças desde a análise anterior',N(x.mudancas)):''}</div>
   <div style="margin-top:16px"><button class="ouro" onclick='abre(${JSON.stringify(x.planilha)})'>Abrir planilha da Bula</button>
   ${x.arquivo_dominio?` <button onclick='abre(${JSON.stringify(x.arquivo_dominio.replace(/[\\\/][^\\\/]+$/,''))})'>Abrir pasta do arquivo Domínio</button>`:''}</div>

@@ -198,9 +198,16 @@ def analisar(d: pd.DataFrame, cnpj: str, regime: str, farm: str) -> dict:
                 elif cstp == "04":
                     corr("PIS/Cofins (CST)", "CST 04", f"CST {pc_ok}", "O produto não é monofásico: a receita não pode sair da base "
                          "de PIS e Cofins do DAS. " + rp["txt"], rp["lei"], 0, "pago a menos (DAS)", 1)
+                elif cstp in ("06", "07", "08", "09"):
+                    # alíquota zero/isenção no Simples: a Receita entende que não reduz o DAS (SC Cosit 58/2016), mas há
+                    # casos com lei própria (bebidas frias no varejo, Lei 13.097/2015, art. 28) e a classificação depende
+                    # do produto: não aponta como erro, manda conferir
+                    conf("PIS/Cofins", f"CST {cstp}", f"CST {pc_ok}",
+                         "No Simples, a Receita entende que a alíquota zero de PIS e Cofins não reduz o DAS (Solução de Consulta Cosit "
+                         "58/2016); só o monofásico sai da base. Há exceções com lei própria (ex.: bebidas frias no varejo). "
+                         "Conferir o enquadramento do produto antes de mudar o CST.")
                 else:
-                    corr("PIS/Cofins (CST)", f"CST {cstp}", f"CST {pc_ok}", rp["txt"], rp["lei"], 0,
-                         "pago a menos (DAS)" if cstp in ("06", "07", "08", "09") else "só o código", 1 if cstp in ("06", "07", "08", "09") else 3)
+                    corr("PIS/Cofins (CST)", f"CST {cstp}", f"CST {pc_ok}", rp["txt"], rp["lei"], 0, "só o código", 3)
         elif cstp != pc_ok:
             if pc_ok in ("04", "06") and cstp == "01":
                 corr("PIS/Cofins (CST)", "CST 01", f"CST {pc_ok} (natureza {rp['nat']})", rp["txt"] + " Saindo com CST 01, a farmácia paga de novo.",
@@ -341,13 +348,18 @@ def ncm_fornecedor(v: pd.DataFrame, compras: pd.DataFrame, regime: str) -> pd.Da
     if j.empty:
         return pd.DataFrame(columns=cols)
 
+    cmed = dados_base()["cmed"]
+
     def efeito(r):
         mv = monofasico(r.ncm_venda, r.desc)[0]
         mc = monofasico(r.ncm_compra.split("/")[0], r.desc)[0]
+        med = r.name in cmed
+        base = ("Produto na CMED (medicamento registrado): o NCM de medicamento é o esperado. " if med else
+                "Produto fora da CMED: não é medicamento com preço registrado; o NCM do fornecedor também pode estar errado. ")
         if mv and not mc:
-            return "Sai como monofásico, mas pelo NCM do fornecedor é tributado: PIS/Cofins pago a menos"
+            return base + "Conferir: se o NCM do fornecedor estiver certo, o produto não é monofásico e a receita entra na base de PIS/Cofins."
         if mc and not mv:
-            return "Pelo NCM do fornecedor é monofásico: PIS/Cofins pago a mais"
+            return base + "Conferir: se o NCM do fornecedor estiver certo, o produto é monofásico e a farmácia está pagando PIS/Cofins sem precisar."
         return "Mesmo tratamento de PIS/Cofins"
 
     j["efeito"] = j.apply(efeito, axis=1)
