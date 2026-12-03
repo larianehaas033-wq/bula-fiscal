@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Bula Fiscal · HGL</title>
+<link rel="icon" href="/icone.png">
+<style>
+:root{--navy:#1A1F36;--navy2:#2B3256;--gold:#B8913A;--golds:#F5ECD6;--bg:#F4F5F9;--line:#D9DCE6;--txt:#1A1F36;--mut:#5D6480;
+--ok:#1F6B43;--okbg:#E3F1E9;--bad:#A3332B;--badbg:#FBE3E1;--warn:#8A5A12;--warnbg:#FDF1DC}
+*{box-sizing:border-box}body{margin:0;font-family:"Segoe UI",Arial,sans-serif;background:var(--bg);color:var(--txt);font-size:14px}
+header{background:var(--navy);color:#fff;display:flex;align-items:center;gap:14px;padding:12px 22px;border-bottom:3px solid var(--gold)}
+header img{width:34px;height:34px}header h1{font-size:19px;margin:0;font-weight:600}header small{color:var(--gold);font-size:12px}
+header .esp{flex:1}header button{background:transparent;color:#fff;border:1px solid #ffffff55}
+.app{display:grid;grid-template-columns:290px 1fr;min-height:calc(100vh - 62px)}
+aside{background:#fff;border-right:1px solid var(--line);padding:16px;overflow:auto}
+aside h2{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--mut);margin:0 0 10px}
+.farm{padding:10px 12px;border:1px solid var(--line);border-radius:8px;margin-bottom:8px;cursor:pointer;background:#fff}
+.farm:hover{border-color:var(--gold)}.farm.sel{border-color:var(--navy);box-shadow:inset 4px 0 0 var(--gold)}
+.farm b{display:block;font-size:13.5px}.farm span{font-size:12px;color:var(--mut)}
+main{padding:22px 28px;overflow:auto}
+.card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:18px 20px;margin-bottom:16px}
+.card h3{margin:0 0 12px;font-size:15px}
+table{width:100%;border-collapse:collapse;font-size:13px}th{text-align:left;background:var(--navy);color:#fff;font-weight:600;padding:7px 8px}
+td{padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}tr:nth-child(even) td{background:#F7F8FB}
+button{font:inherit;cursor:pointer;border-radius:7px;padding:8px 14px;border:1px solid var(--line);background:#fff;color:var(--txt)}
+button.pri{background:var(--navy);color:#fff;border-color:var(--navy);font-weight:600;padding:10px 20px}
+button.pri:disabled{opacity:.5;cursor:wait}button.ouro{background:var(--gold);border-color:var(--gold);color:#fff}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px}
+.kpi{border:1px solid var(--line);border-radius:9px;padding:12px 14px;background:#fff}
+.kpi small{display:block;color:var(--mut);font-size:12px}.kpi b{font-size:21px;color:var(--navy)}
+.kpi.bad b{color:var(--bad)}.kpi.ok b{color:var(--ok)}.kpi.warn b{color:var(--warn)}
+.linha{display:flex;gap:18px;flex-wrap:wrap;align-items:flex-end}
+label{font-size:12px;color:var(--mut);display:block;margin-bottom:4px}
+input,select{font:inherit;padding:7px 9px;border:1px solid var(--line);border-radius:7px;background:#fff}
+.reg{display:flex;gap:8px}.reg label{display:flex;gap:6px;align-items:center;border:1px solid var(--line);border-radius:7px;padding:8px 12px;
+margin:0;color:var(--txt);font-size:13.5px;cursor:pointer}.reg input{margin:0}
+.tag{display:inline-block;padding:2px 8px;border-radius:20px;font-size:11.5px;font-weight:600}
+.t-bad{background:var(--badbg);color:var(--bad)}.t-ok{background:var(--okbg);color:var(--ok)}.t-warn{background:var(--warnbg);color:var(--warn)}
+.aviso{background:var(--warnbg);color:var(--warn);border-radius:8px;padding:10px 12px;margin:10px 0;font-size:13px}
+.erro{background:var(--badbg);color:var(--bad);border-radius:8px;padding:10px 12px;margin:10px 0}
+.mut{color:var(--mut)}.vazio{color:var(--mut);padding:40px;text-align:center}
+.spin{display:inline-block;width:14px;height:14px;border:2px solid #fff;border-top-color:transparent;border-radius:50%;animation:g 1s linear infinite;vertical-align:-2px;margin-right:6px}
+@keyframes g{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+<header><img src="/icone.png" alt=""><div><h1>Bula Fiscal</h1><small>HGL Gestão Empresarial · cadastro tributário de farmácias</small></div>
+<div class="esp"></div><span id="ver" class="mut" style="color:#cfd3e6;font-size:12px"></span><button onclick="cfg()">Pasta dos arquivos</button></header>
+<div class="app"><aside><h2>Farmácias</h2><div id="lista"></div><p class="mut" id="pastaBase" style="font-size:12px"></p></aside>
+<main id="main"><div class="vazio">Escolha uma farmácia à esquerda.<br><br>Cada farmácia é uma pasta dentro da pasta dos arquivos, com o zip de XML das NFC-e,
+as planilhas DF-e da SEFAZ (itens das notas) e, se tiver, o SPED Fiscal.</div></main></div>
+<script>
+const $=s=>document.querySelector(s), R=v=>(v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'}), N=v=>(v||0).toLocaleString('pt-BR');
+const REG={simples:'Simples Nacional',presumido:'Lucro Presumido',real:'Lucro Real'};
+let atual=null, ident=null;
+async function api(u,o){const r=await fetch(u,o);const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.detail||'Erro '+r.status);return j}
+const post=(u,b)=>api(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b||{})});
+function mes(c){if(!c)return'';const[a,m]=c.split('-');return m+'/'+a}
+async function inicio(){
+  const s=await api('/api/status');$('#ver').textContent='versão '+s.versao_programa+(s.atualizacao&&s.atualizacao.nova?(s.atualizacao.baixada?' · nova versão pronta: feche e abra':' · nova versão '+s.atualizacao.disponivel):'');
+  const f=await api('/api/farmacias');$('#pastaBase').textContent='Pasta: '+f.pasta;
+  if(!f.existe){$('#lista').innerHTML='<div class="aviso">A pasta '+f.pasta+' não existe. Crie a pasta ou escolha outra em "Pasta dos arquivos".</div>';return}
+  $('#lista').innerHTML=f.farmacias.map(x=>`<div class="farm${atual===x.pasta?' sel':''}" onclick="abrirFarm('${encodeURIComponent(x.pasta).replace(/'/g,'%27')}')"><b>${x.pasta}</b>
+  <span>${x.arquivos} arquivo(s)${x.regime?' · '+REG[x.regime]:''}${x.ultima?' · última: '+mes(x.ultima.competencia):''}</span></div>`).join('')||'<p class="mut">Nenhuma pasta de farmácia ainda.</p>';
+}
+async function abrirFarm(p){
+  atual=decodeURIComponent(p);inicio();
+  const f=await api('/api/farmacias/'+p);
+  $('#main').innerHTML=`<div class="card"><h3>${atual}</h3><div class="mut" style="margin-bottom:10px">${f.caminho}</div>
+   <table><tr><th>Arquivo</th><th>Tipo</th><th style="text-align:right">Tamanho</th></tr>${f.arquivos.map(a=>`<tr><td>${a.nome}</td><td>${a.tipo}</td><td style="text-align:right">${(a.tamanho/1024).toFixed(0)} KB</td></tr>`).join('')||'<tr><td colspan=3 class="mut">Nenhum arquivo reconhecido.</td></tr>'}</table></div>
+   <div class="card" id="cfgAn"><h3>Lendo os arquivos…</h3><span class="mut">Identificando CNPJ, mês e regime.</span></div><div id="res"></div>
+   <div class="card"><h3>Histórico</h3>${hist(f.historico)}</div>`;
+  try{ident=await post('/api/farmacias/'+p+'/identificar');form()}catch(e){$('#cfgAn').innerHTML='<div class="erro">'+e.message+'</div>'}
+}
+function hist(h){if(!h||!h.length)return'<p class="mut">Nenhuma análise ainda.</p>';
+ return'<table><tr><th>Mês</th><th>Regime</th><th>Feita em</th><th>Produtos</th><th>Corrigir</th><th></th></tr>'+h.map(a=>`<tr><td>${mes(a.competencia)}</td><td>${REG[a.regime]||''}</td>
+ <td>${(a.criado_em||'').slice(0,16)}</td><td>${N(a.resumo.produtos)}</td><td>${N(a.resumo.corrigir)}</td><td><button onclick='abre(${JSON.stringify(a.planilha)})'>Planilha</button>
+ ${a.arquivo_dominio?`<button onclick='abre(${JSON.stringify(a.arquivo_dominio.replace(/[\\\/][^\\\/]+$/,''))})'>Arquivo Domínio</button>`:''}</td></tr>`).join('')+'</table>'}
+function form(){
+  const i=ident;
+  $('#cfgAn').innerHTML=`<h3>Gerar a Bula Fiscal</h3>
+  <div class="linha" style="margin-bottom:14px"><div><label>Farmácia</label><input id="fNome" size="38" value="${(i.nome||atual).replace(/"/g,'&quot;')}"></div>
+  <div><label>CNPJ</label><b>${i.cnpj||'não encontrado'}</b></div><div><label>Mês</label><select id="fComp">${(i.meses||[]).map(m=>`<option value="${m}">${mes(m)}</option>`).join('')}</select></div>
+  <div><label>Notas</label>${N(i.notas_venda)} de venda · ${N(i.notas_compra)} de compra</div></div>
+  <label>Regime tributário ${i.crt?'(CRT '+i.crt+' nas notas'+(i.crt==='3'?': regime normal — escolha Presumido ou Real':'')+')':''}</label>
+  <div class="reg">${Object.entries(REG).map(([k,v])=>`<label><input type="radio" name="reg" value="${k}" ${i.regime===k?'checked':''} onchange="dom()">${v}</label>`).join('')}</div>
+  <div class="linha" style="margin-top:14px"><div id="domBox"><label><input type="checkbox" id="fDom" checked> Gerar arquivo de importação para o Domínio (nova vigência no mês)</label>
+  <label>Contas de estoque (em seu poder, em poder de terceiros, de terceiros)</label><input id="fCont" value="${i.contas||'54,55,55'}" size="12"></div></div>
+  ${(i.avisos||[]).length?'<div class="aviso">'+i.avisos.join('<br>')+'</div>':''}
+  ${i.notas_compra?'':'<div class="aviso">Sem notas de compra na pasta: a aba NCM x fornecedor e a conferência de ICMS-ST ficam vazias. Baixe na SEFAZ a planilha DF-e de itens das NF-e (destinatária).</div>'}
+  <div style="margin-top:16px"><button class="pri" id="go" onclick="analisar()">Gerar Bula Fiscal</button></div>`;dom()}
+function dom(){const r=document.querySelector('input[name=reg]:checked');const b=$('#domBox');if(!b)return;
+ b.style.opacity=r&&r.value==='simples'?.45:1;$('#fDom').disabled=r&&r.value==='simples'}
+async function analisar(){
+  const r=document.querySelector('input[name=reg]:checked');if(!r){alert('Escolha o regime tributário da farmácia.');return}
+  const b=$('#go');b.disabled=true;b.innerHTML='<span class="spin"></span>Analisando…';$('#res').innerHTML='';
+  try{const x=await post('/api/farmacias/'+encodeURIComponent(atual)+'/analisar',{regime:r.value,competencia:$('#fComp').value,nome:$('#fNome').value,
+      gerar_dominio:!$('#fDom').disabled&&$('#fDom').checked,contas:$('#fCont').value});resultado(x);abrirHist()}
+  catch(e){$('#res').innerHTML='<div class="erro">'+e.message+'</div>'}
+  b.disabled=false;b.textContent='Gerar Bula Fiscal'}
+async function abrirHist(){const f=await api('/api/farmacias/'+encodeURIComponent(atual));const c=[...document.querySelectorAll('.card')].pop();c.innerHTML='<h3>Histórico</h3>'+hist(f.historico);inicio()}
+function resultado(x){const s=x.resumo,simp=s.regime==='simples';
+  const k=(t,v,c)=>`<div class="kpi ${c||''}"><small>${t}</small><b>${v}</b></div>`;
+  $('#res').innerHTML=`<div class="card"><h3>Resultado · ${mes(s.competencia)} · ${REG[s.regime]}</h3><div class="grid">
+  ${k('Vendas analisadas',R(s.vendas))}${k('Produtos vendidos',N(s.produtos))}${k('A corrigir',N(s.corrigir),'bad')}${k('Para conferir',N(s.conferir),'warn')}${k('OK',N(s.ok),'ok')}
+  ${simp?k('Receita monofásica (fora do DAS)',R(s.receita_monofasica))+k('Sem cClassTrib (exigido em 2027)',N(s.sem_cclasstrib),'warn'):k('Pago a mais (recuperável)',R(s.pago_mais),'ok')+k('Pago a menos (risco)',R(s.pago_menos),'bad')}
+  ${k('NCM diferente do fornecedor',N(s.ncm_divergente)+(s.ncm_divergente_pis?' · '+s.ncm_divergente_pis+' mudam PIS':''),'warn')}
+  ${x.comparado_com?k('Mudanças desde a análise anterior',N(x.mudancas)):''}</div>
+  <div style="margin-top:16px"><button class="ouro" onclick='abre(${JSON.stringify(x.planilha)})'>Abrir planilha da Bula</button>
+  ${x.arquivo_dominio?` <button onclick='abre(${JSON.stringify(x.arquivo_dominio.replace(/[\\\/][^\\\/]+$/,''))})'>Abrir pasta do arquivo Domínio</button>`:''}</div>
+  ${x.arquivo_dominio?'<p class="mut" style="font-size:12.5px">No Domínio: Utilitários > Importação > Importação Padrão > Leiaute Domínio Sistemas com Separador, apontando para a pasta acima, com "Sobrescrever registros existentes".</p>':''}
+  ${(x.avisos_dominio||[]).length?'<div class="aviso">Fora do arquivo Domínio:<br>'+x.avisos_dominio.join('<br>')+'</div>':''}</div>
+  <div class="card"><h3>Principais correções</h3>${x.principais.length?'<table><tr><th>Código</th><th>Produto</th><th>O que corrigir</th><th>Como está</th><th>Como deve ficar</th><th>Efeito</th><th style="text-align:right">Vendas</th></tr>'+
+  x.principais.map(l=>`<tr><td>${l.cod}</td><td>${l.desc}</td><td>${l.campo}</td><td>${l.atual}</td><td><b>${l.certo}</b></td><td><span class="tag ${/menos/.test(l.efeito)?'t-bad':/mais/.test(l.efeito)?'t-ok':'t-warn'}">${l.efeito}</span></td><td style="text-align:right">${R(l.val)}</td></tr>`).join('')+'</table>':'<p class="mut">Nenhuma correção.</p>'}</div>`}
+async function abre(c){try{await post('/api/abrir',{caminho:c})}catch(e){alert(e.message)}}
+async function cfg(){const c=await api('/api/config');const p=prompt('Pasta onde ficam as pastas das farmácias:',c.pasta_arquivos);if(p){await post('/api/config',{pasta_arquivos:p});atual=null;inicio();$('#main').innerHTML='<div class="vazio">Escolha uma farmácia à esquerda.</div>'}}
+inicio();
+</script>
+</body>
+</html>

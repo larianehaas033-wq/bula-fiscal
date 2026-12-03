@@ -1,0 +1,29 @@
+BULA FISCAL (HGL) - versão 1.0
+
+COMO INSTALAR
+1. Extraia esta pasta inteira para um lugar fixo, por exemplo C:\BulaFiscal
+   (não rode de dentro do .zip).
+2. Dê dois cliques em "Criar atalho na Area de Trabalho.vbs".
+3. Abra pelo atalho "Bula Fiscal".
+
+Se o Windows mostrar "O Windows protegeu o computador", clique em "Mais informações" e
+"Executar assim mesmo". Isso acontece com programas que não são comprados em loja.
+
+COMO USAR
+1. Cada farmácia é uma pasta dentro de C:\BULA FISCAL-ARQUIVOS (dá para trocar em "Pasta dos arquivos").
+2. Coloque na pasta da farmácia o que tiver do mês:
+   - zip com os XML das NFC-e (e das NF-e);
+   - planilhas DF-e da SEFAZ "Itens das notas" de NFC-e e de NF-e (as de compra servem para o NCM x fornecedor
+     e para o ICMS-ST);
+   - SPED Fiscal (.txt), se tiver.
+3. Abra a farmácia no programa, confira o regime e clique em "Gerar Bula Fiscal".
+4. A planilha "Bula Fiscal - <farmácia> - MM-AAAA.xlsx" fica na própria pasta da farmácia.
+   No Lucro Presumido e no Real sai também a pasta HGL_PRODUTOS_MM-AAAA com o arquivo de importação do Domínio
+   (Utilitários > Importação > Importação Padrão > Leiaute Domínio Sistemas com Separador, apontando para essa
+   pasta, com "Sobrescrever registros existentes").
+
+ONDE FICAM OS DADOS
+%LOCALAPPDATA%\BulaFiscal (histórico das análises e registro de erros).
+
+ATUALIZAÇÃO
+O programa procura versão nova ao abrir. Quando baixar uma, ela passa a valer na próxima vez que você abrir.

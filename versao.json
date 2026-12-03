@@ -1,0 +1,10 @@
+{
+  "versao": "1.0.0",
+  "publicado_em": "2026-12-03",
+  "pacote": "atualizacoes/sistema-1.0.0.zip",
+  "sha256": "08e0fd86cca77dae5fec3cc70923aa5cc9a2be93ae8ec02282df8d697752cce3",
+  "exige_pacote_completo": false,
+  "notas": [
+    "Primeira versão: leitura da pasta da farmácia, Bula Fiscal em Excel, arquivo Domínio e histórico por farmácia"
+  ]
+}

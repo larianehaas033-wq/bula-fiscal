@@ -1,0 +1,4 @@
+codigo/build/cache/
+codigo/build/dist/
+__pycache__/
+*.pyc
