@@ -59,7 +59,7 @@ function mes(c){if(!c)return'';const[a,m]=c.split('-');return m+'/'+a}
 async function inicio(){
   const s=await api('/api/status');$('#ver').textContent='versão '+s.versao_programa+(s.atualizacao&&s.atualizacao.nova?(s.atualizacao.baixada?' · nova versão pronta: feche e abra':' · nova versão '+s.atualizacao.disponivel):'');
   const f=await api('/api/farmacias');$('#pastaBase').textContent='Pasta: '+f.pasta;
-  if(!f.existe){$('#lista').innerHTML='<div class="aviso">A pasta '+f.pasta+' não existe. Crie a pasta ou escolha outra em "Pasta dos arquivos".</div>';return}
+  if(!f.existe){$('#lista').innerHTML='<div class="aviso">A pasta '+f.pasta+' não existe neste computador.<br><br><button onclick="criarPasta()">Criar a pasta</button> ou escolha outra em "Pasta dos arquivos".</div>';return}
   $('#lista').innerHTML=f.farmacias.map(x=>`<div class="farm${atual===x.pasta?' sel':''}" onclick="abrirFarm('${encodeURIComponent(x.pasta).replace(/'/g,'%27')}')"><b>${x.pasta}</b>
   <span>${x.arquivos} arquivo(s)${x.regime?' · '+REG[x.regime]:''}${x.ultima?' · última: '+mes(x.ultima.competencia):''}</span></div>`).join('')||'<p class="mut">Nenhuma pasta de farmácia ainda.</p>';
 }
@@ -112,6 +112,7 @@ function resultado(x){const s=x.resumo,simp=s.regime==='simples';
   ${(x.avisos_dominio||[]).length?'<div class="aviso">Fora do arquivo Domínio:<br>'+x.avisos_dominio.join('<br>')+'</div>':''}</div>
   <div class="card"><h3>Principais correções</h3>${x.principais.length?'<table><tr><th>Código</th><th>Produto</th><th>O que corrigir</th><th>Como está</th><th>Como deve ficar</th><th>Efeito</th><th style="text-align:right">Vendas</th></tr>'+
   x.principais.map(l=>`<tr><td>${l.cod}</td><td>${l.desc}</td><td>${l.campo}</td><td>${l.atual}</td><td><b>${l.certo}</b></td><td><span class="tag ${/menos/.test(l.efeito)?'t-bad':/mais/.test(l.efeito)?'t-ok':'t-warn'}">${l.efeito}</span></td><td style="text-align:right">${R(l.val)}</td></tr>`).join('')+'</table>':'<p class="mut">Nenhuma correção.</p>'}</div>`}
+async function criarPasta(){await post('/api/criar-pasta');inicio()}
 async function abre(c){try{await post('/api/abrir',{caminho:c})}catch(e){alert(e.message)}}
 async function cfg(){const c=await api('/api/config');const p=prompt('Pasta onde ficam as pastas das farmácias:',c.pasta_arquivos);if(p){await post('/api/config',{pasta_arquivos:p});atual=null;inicio();$('#main').innerHTML='<div class="vazio">Escolha uma farmácia à esquerda.</div>'}}
 inicio();

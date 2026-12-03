@@ -53,6 +53,13 @@ def status():
             "pasta_existe": Path(cfg["pasta_arquivos"]).is_dir(), "atualizacao": updater.estado()}
 
 
+@app.post("/api/criar-pasta")
+def criar_pasta():
+    base = _pasta_base()
+    base.mkdir(parents=True, exist_ok=True)
+    return {"pasta": str(base), "existe": base.is_dir()}
+
+
 @app.get("/api/farmacias")
 def farmacias():
     base = _pasta_base()

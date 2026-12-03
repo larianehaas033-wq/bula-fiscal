@@ -1,10 +1,10 @@
 {
-  "versao": "1.0.0",
+  "versao": "1.0.1",
   "publicado_em": "2026-12-03",
-  "pacote": "atualizacoes/sistema-1.0.0.zip",
-  "sha256": "08e0fd86cca77dae5fec3cc70923aa5cc9a2be93ae8ec02282df8d697752cce3",
+  "pacote": "atualizacoes/sistema-1.0.1.zip",
+  "sha256": "c938fd9334a327d37dd31ce1a64475ef3998a04d12e8653c8166eec739fb24bb",
   "exige_pacote_completo": false,
   "notas": [
-    "Primeira versão: leitura da pasta da farmácia, Bula Fiscal em Excel, arquivo Domínio e histórico por farmácia"
+    "Botão para criar a pasta das farmácias quando ela ainda não existe no computador"
   ]
 }
