@@ -24,7 +24,18 @@ from . import config
 VENDA = re.compile(r"^[56](10[1-9]|11\d|40[1-5])$")
 MONO_BASE = "Lei 10.147/2000, art. 1º, I (redação da Lei 12.839/2013)"
 BASE_ICMS = "RICMS/SC-01, art. 26; Lei 10.297/96, art. 19"
-POSSIVEL = {"200003", "200034", "200033", "200011", "200004", "200008", "200031"}
+POSSIVEL = {"200003", "200034", "200033", "200011", "200004", "200008", "200031", "200007"}
+# Anexo XII (alíquota zero, art. 144, I) também lista estes NCMs, que estão no Anexo IV (60%): o produto decide
+A4_A12 = {"90182010", "90189010", "90189099"}
+ORTESE = re.compile(r"^9021(101|102|3)")          # 9021.10.10, 9021.10.20 e 9021.3: Anexo XII, itens 3 e 5
+# 9619.00.00 pela descrição (o Trier abrevia: "ABS" = absorvente, "FR" = fralda)
+MENSTRUAL = re.compile(r"ABSORV|^ABS\b|TAMPA?O|TAMPOES|COLETOR MENSTR|COPO MENSTR|CALCINHA ABSORV|\bINTIMUS\b|\bO\.?B\b")
+NAO_MENSTRUAL = re.compile(r"SEIO|MAMA|GERIAT|INCONT|URINAR|MATURIT|ADULT|\bAD\b|TENA|PLENITUD|BIGFRAL|POS.?PARTO|LEVE ?INCONT")
+FRALDA = re.compile(r"FRALDA|^FR\b|ROUPA INTIMA DESC|ROUPA INT DESC")
+# Alíquotas de IBS e CBS (fonte: LC 214/2025, arts. 343 a 347; Resolução do Senado Federal nº 61/2026, DOU de 11/12/2026)
+ALIQ_ANO = {2026: dict(cbs=0.9, ibs=0.1, base="LC 214/2025, arts. 343 e 346 (ano de teste)"),
+            2027: dict(cbs=10.4, ibs=0.1, base="Resolução SF nº 61/2026 (referência da CBS 10,5%) menos 0,1 ponto; IBS 0,05% UF + 0,05% município "
+                                               "(LC 214/2025, arts. 344 e 347)")}
 A4_MISTO = re.compile(r"^(3004|3821|3824|3917|3926|4014|4015|8419|8421|8479|9402)")
 ST_GRUPOS = {"ICMS10", "ICMS60", "ICMS70", "ICMSSN201", "ICMSSN202", "ICMSSN203", "ICMSSN500"}
 
@@ -39,7 +50,7 @@ def dados_base():
     db = sqlite3.connect(config.DADOS_DIR / "rtc.db")
     xiv = {norm(r[0]) for r in db.execute("select ANXO_TEXTO_ITEM from ANEXO where ANXO_NUMERO='XIV'")}
     ap = db.execute("""select n.NCMA_NCM_CD,c.CLTR_CD,c.CLTR_DESCRICAO from NCM_APLICAVEL n join CLASSIFICACAO_TRIBUTARIA c
-                       on c.CLTR_ID=n.NCMA_CLTR_ID where n.NCMA_FIM_VIGENCIA is null or n.NCMA_FIM_VIGENCIA>'2026-12-01'""").fetchall()
+                       on c.CLTR_ID=n.NCMA_CLTR_ID where c.CLTR_TIPO_ALIQUOTA='Padrão' and (n.NCMA_FIM_VIGENCIA is null or n.NCMA_FIM_VIGENCIA>'2026-12-01')""").fetchall()
     db.close()
     tab = json.loads((config.DADOS_DIR / "tabelas-rtc.json").read_text(encoding="utf-8"))
     cm = json.loads((config.DADOS_DIR / "cmed.json").read_text(encoding="utf-8"))["itens"]
@@ -195,6 +206,10 @@ def analisar(d: pd.DataFrame, cnpj: str, regime: str, farm: str) -> dict:
                 if pc_ok == "04":
                     corr("PIS/Cofins (CST)", f"CST {cstp}", "CST 04", rp["txt"] + " Sem o CST 04, a receita fica na base do DAS e a "
                          "farmácia paga PIS e Cofins de novo.", rp["lei"], 0, "pago a mais (DAS)", 1)
+                elif cstp == "04" and ncm.startswith("3002"):
+                    conf("PIS/Cofins", "CST 04", f"CST {pc_ok} ou 04",
+                         "A Lei 10.147/2000 lista códigos antigos da posição 30.02 (3002.10, 3002.20 e 3002.90), que mudaram na NCM 2017 e "
+                         "2022. Este NCM não está na lista literal, mas pode ser o mesmo produto renumerado. Conferir a correlação antes de mudar.")
                 elif cstp == "04":
                     corr("PIS/Cofins (CST)", "CST 04", f"CST {pc_ok}", "O produto não é monofásico: a receita não pode sair da base "
                          "de PIS e Cofins do DAS. " + rp["txt"], rp["lei"], 0, "pago a menos (DAS)", 1)
@@ -277,8 +292,28 @@ def analisar(d: pd.DataFrame, cnpj: str, regime: str, farm: str) -> dict:
                 certo, red, motivo, lei = "200032", 60, "Medicamento registrado na Anvisa: redução de 60% de IBS e CBS.", "LC 214/2025, art. 133"
                 if any(s in base["xiv"] for s in subs):
                     conf("IBS/CBS", f"cClassTrib {cc or 'vazio'}", "200009 ou 200032", "Associação em que só parte das substâncias está no Anexo XIV (alíquota zero). Conferir o enquadramento.")
+        elif ncm == "96190000" and FRALDA.search(norm(desc)):
+            certo, red, motivo, lei = "200035", 60, "Fralda (Anexo VIII, item 7): redução de 60%.", "LC 214/2025, art. 136 e Anexo VIII"
+        elif ncm == "96190000" and MENSTRUAL.search(norm(desc)) and not NAO_MENSTRUAL.search(norm(desc)):
+            certo, red, motivo, lei = "200013", 100, "Absorvente, tampão ou coletor menstrual: alíquota zero de IBS e CBS.", "LC 214/2025, art. 147"
+        elif ncm == "96190000":
+            conf("IBS/CBS", f"cClassTrib {cc or 'vazio'}", "200035 (fralda) ou 200013 (absorvente)",
+                 "NCM 9619.00.00: fralda e artigo higiênico semelhante têm redução de 60% (Anexo VIII, item 7); absorvente, tampão e "
+                 "coletor menstrual têm alíquota zero (art. 147). Conferir o que é o produto pela descrição.")
+        elif ncm == "34011190" and not eh_sabao(desc):
+            conf("IBS/CBS", f"cClassTrib {cc or 'vazio'}", "000001 (se não for sabonete)",
+                 "O Anexo VIII (redução de 60%) cita só \"sabões de toucador\" do 3401.11.90. Lenço umedecido e outros itens do mesmo "
+                 "NCM não são sabão: em regra ficam sem redução. Conferir o que é o produto.")
         elif ncm in base["anexo8"]:
             certo, red, motivo, lei = "200035", 60, "Higiene pessoal e limpeza do Anexo VIII: redução de 60%.", "LC 214/2025, art. 136 e Anexo VIII"
+        elif ORTESE.match(ncm) and ncm not in ("90213991", "90213999") and not re.search(r"IMPLANT|DENTA|ODONT", norm(desc)):
+            certo, red, motivo, lei = ("200004", 100, "Artigo ortopédico ou prótese do Anexo XII: alíquota zero de IBS e CBS "
+                                       "(prevalece sobre a redução de 60% do Anexo IV, que cita o mesmo NCM para implantes dentários).",
+                                       "LC 214/2025, art. 144, I e Anexo XII, itens 3 e 5")
+        elif ncm in A4_A12:
+            conf("IBS/CBS", f"cClassTrib {cc or 'vazio'}", "200030 (60%) ou 200004 (zero)",
+                 "O NCM está no Anexo IV (redução de 60%) e no Anexo XII (alíquota zero), com descrições diferentes. Conferir em qual "
+                 "descrição o produto se enquadra.")
         elif ncm in base["anexo4"] and not A4_MISTO.match(ncm):
             certo, red, motivo, lei = "200030", 60, "Dispositivo médico do Anexo IV: redução de 60%.", "LC 214/2025, art. 131 e Anexo IV"
         elif re.match(r"^300[1-6]", ncm):
@@ -299,7 +334,8 @@ def analisar(d: pd.DataFrame, cnpj: str, regime: str, farm: str) -> dict:
                 dest = float(g.vIBSCBS.sum())
                 ok = bc * 0.01 * (1 - red / 100)
                 corr("IBS/CBS (CST e cClassTrib)", f"CST {cst_b or 'vazio'} / {cc or 'vazio'}", f"CST {certo[:3]} / {certo} (redução de {red}%)",
-                     motivo + " A partir de 2027 a Receita calcula o imposto do mês com este código (apuração assistida).", lei, dest - ok,
+                     motivo + " Em 2027 vale CBS de 10,4% e IBS de 0,1% sobre a base, com a redução do código; a Receita calcula o "
+                     "imposto do mês com este código (apuração assistida).", lei, dest - ok,
                      "apuração a maior" if dest > ok else "apuração a menor", 1 if red else 2)
 
         # 4. mesma mercadoria com tributação diferente
@@ -322,7 +358,8 @@ def analisar(d: pd.DataFrame, cnpj: str, regime: str, farm: str) -> dict:
     N = ncm_fornecedor(v, compras, regime)
     resumo = dict(
         farmacia=farm, cnpj=cnpj, regime=regime, meses=meses, competencia=meses[-1] if meses else "",
-        notas=int(v.chave.nunique()), itens=int(len(v)), produtos=int(len(B)), vendas=round(float(v.vLiq.sum()), 2),
+        so_cadastro=bool((v.fonte == "cadastro").all()) if "fonte" in v else False,
+        notas=int(v[v.fonte != "cadastro"].chave.nunique()) if "fonte" in v else int(v.chave.nunique()), itens=int(len(v)), produtos=int(len(B)), vendas=round(float(v.vLiq.sum()), 2),
         corrigir=int((B.situacao == "Corrigir").sum()), conferir=int((B.situacao == "Conferir").sum()), ok=int((B.situacao == "OK").sum()),
         alta=int((L.prio == 1).sum()) if len(L) else 0,
         pago_mais=round(float(L[L.efeito.str.startswith("pago a mais")].imp.sum()), 2) if len(L) else 0.0,

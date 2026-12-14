@@ -1,11 +1,13 @@
 {
-  "versao": "1.0.3",
-  "publicado_em": "2026-12-03",
-  "pacote": "atualizacoes/sistema-1.0.3.zip",
-  "sha256": "e5bcfa92478699438705dfe768f26161f6ca41ec4228ee214751069c27da9230",
+  "versao": "1.1.0",
+  "publicado_em": "2026-12-14",
+  "pacote": "atualizacoes/sistema-1.1.0.zip",
+  "sha256": "3c051d6db53aa8899e93aaae0b141e6953a94dfc11f715c7212b5067c4f75666",
   "exige_pacote_completo": false,
   "notas": [
-    "Duas opções: Análise do cadastro (como está hoje nas NFC-e/NF-e, com diagnóstico) e Cadastro atualizado (como deve ficar, com cClassTrib, IBS/CBS e base legal)",
-    "O arquivo do Domínio agora sai junto com o Cadastro atualizado"
+    "Lê a Relação de Produtos exportada do Trier (Excel): confere o cadastro inteiro sem precisar de notas",
+    "Alíquotas de 2027: CBS 10,4% (referência 10,5%, Resolução SF 61/2026) e IBS 0,1%",
+    "Órteses (9021.10) e próteses passam para alíquota zero (Anexo XII, 200004); absorventes para alíquota zero (art. 147, 200013); fraldas 200035",
+    "Lenço umedecido (3401.11.90) e absorvente geriátrico vão para Conferir; NCM 30.02 renumerado vai para Conferir no PIS/Cofins"
   ]
 }

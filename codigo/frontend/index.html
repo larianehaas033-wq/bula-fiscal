@@ -83,14 +83,15 @@ function form(){
   const i=ident;
   $('#cfgAn').innerHTML=`<h3>Bula Fiscal</h3>
   <div class="linha" style="margin-bottom:14px"><div><label>Farmácia</label><input id="fNome" size="38" value="${(i.nome||atual).replace(/"/g,'&quot;')}"></div>
-  <div><label>CNPJ</label><b>${i.cnpj||'não encontrado'}</b></div><div><label>Mês</label><select id="fComp">${(i.meses||[]).map(m=>`<option value="${m}">${mes(m)}</option>`).join('')}</select></div>
-  <div><label>Notas</label>${N(i.notas_venda)} de venda · ${N(i.notas_compra)} de compra</div></div>
+  <div><label>CNPJ</label><b>${i.so_cadastro?'— (cadastro do sistema)':(i.cnpj||'não encontrado')}</b></div><div><label>Mês</label><select id="fComp">${(i.meses||[]).map(m=>`<option value="${m}">${mes(m)}</option>`).join('')}</select></div>
+  <div>${i.so_cadastro?`<label>Cadastro</label>${N(i.produtos_cadastro)} produtos (relação do Trier)`:`<label>Notas</label>${N(i.notas_venda)} de venda · ${N(i.notas_compra)} de compra`}</div></div>
   <label>Regime tributário ${i.crt?'(CRT '+i.crt+' nas notas'+(i.crt==='3'?': regime normal — escolha Presumido ou Real':'')+')':''}</label>
   <div class="reg">${Object.entries(REG).map(([k,v])=>`<label><input type="radio" name="reg" value="${k}" ${i.regime===k?'checked':''} onchange="dom()">${v}</label>`).join('')}</div>
   <div class="linha" style="margin-top:14px"><div id="domBox"><label><input type="checkbox" id="fDom" checked> Junto com o cadastro atualizado, gerar o arquivo de importação para o Domínio (nova vigência no mês)</label>
   <label>Contas de estoque (em seu poder, em poder de terceiros, de terceiros)</label><input id="fCont" value="${i.contas||'54,55,55'}" size="12"></div></div>
   ${(i.avisos||[]).length?'<div class="aviso">'+i.avisos.join('<br>')+'</div>':''}
-  ${i.notas_compra?'':'<div class="aviso">Sem notas de compra na pasta: a aba NCM x fornecedor e a conferência de ICMS-ST ficam vazias. Baixe na SEFAZ a planilha DF-e de itens das NF-e (destinatária).</div>'}
+  ${i.so_cadastro?'<div class="aviso">Só o cadastro de produtos do sistema nesta pasta, sem notas fiscais: a Bula confere NCM, CSOSN/CST e PIS/Cofins de cada produto e mostra o cClassTrib que cada um deve ter. O impacto em R$ precisa das notas do mês.</div>':''}
+  ${i.notas_compra||i.so_cadastro?'':'<div class="aviso">Sem notas de compra na pasta: a aba NCM x fornecedor e a conferência de ICMS-ST ficam vazias. Baixe na SEFAZ a planilha DF-e de itens das NF-e (destinatária).</div>'}
   <div class="duas">
    <div class="opc"><b>1. Análise do cadastro</b><p>Como cada produto está hoje nas NFC-e/NF-e do mês, com o diagnóstico: o que está certo, o que corrigir e o que conferir.</p>
     <button class="pri" id="go_analise" onclick="analisar('analise')">Analisar meu cadastro</button></div>
