@@ -1,11 +1,10 @@
 {
-  "versao": "1.1.5",
+  "versao": "1.1.6",
   "publicado_em": "2026-12-14",
-  "pacote": "atualizacoes/sistema-1.1.5.zip",
-  "sha256": "a06f4761bb253d13434c00dcb18fd615a790c4234c166cf3e7fc316321ea82e9",
+  "pacote": "atualizacoes/sistema-1.1.6.zip",
+  "sha256": "faa5ed042e65a1e7d2e939c60672fedf1baa984771f3e44b1f8007764b5e8334",
   "exige_pacote_completo": false,
   "notas": [
-    "A opção do arquivo do Domínio (e as contas de estoque) só aparece para Presumido/Real com notas; some no Simples e no cadastro do Trier",
-    "Rótulo das contas de estoque reescrito, sem repetição"
+    "1.1.6: a aba NCM x fornecedor explica que o cruzamento com o fornecedor é feito quando a farmácia enviar os XML de compra; planilha do cadastro sem CFOP e vendas fictícios."
   ]
 }
