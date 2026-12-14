@@ -180,3 +180,24 @@ def test_medicamento_fora_da_cmed_classifica_pelo_ncm():
     r = analisar(d, "1", "simples", "T")
     cc = dict(zip(r["B"].cod, r["B"].cc))
     assert cc["1"] == "200032" and cc["2"] == "000001"
+
+
+def test_analise_nao_entrega_cclasstrib(tmp_path):
+    import openpyxl
+    from app import relatorio
+    from app.motor import analisar
+    d = pd.DataFrame([_item(cProd="1", xProd="JOELHEIRA MERCUR NEO OR PR M 1", NCM="90211010", cClassTrib="000001", CST_IBS="000",
+                            crt="3", CST_PIS="01"),
+                      _item(cProd="2", xProd="ABS SEIOS LILLO 12UN", NCM="96190000", crt="3")])
+    r = analisar(d, "1", "presumido", "T")
+    out = tmp_path / "a.xlsx"
+    relatorio.gerar_analise(r, out)
+    wb = openpyxl.load_workbook(out)
+    texto = " ".join(str(c.value) for ws in wb.worksheets for row in ws.iter_rows() for c in row if c.value is not None)
+    for codigo in ("200004", "200030", "200013", "200035", "Anexo XII", "art. 144"):
+        assert codigo not in texto, codigo
+    assert relatorio.CC_PAGO in texto
+    atu = tmp_path / "b.xlsx"
+    relatorio.gerar_atualizacao(r, atu)
+    t2 = " ".join(str(c.value) for row in openpyxl.load_workbook(atu)["Cadastro atualizado"].iter_rows() for c in row if c.value)
+    assert "200004" in t2

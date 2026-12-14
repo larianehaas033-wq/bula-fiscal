@@ -29,6 +29,13 @@ def _sub_origem(rs: dict) -> str:
     return ", ".join(pd.to_datetime(m + "-01").strftime("%m/%Y") for m in rs["meses"])
 
 
+def _altura(txt, largura_chars: float, minimo: float = 30) -> float:
+    """Altura da linha para o texto caber inteiro na célula (Arial 10: ~13 pontos por linha)."""
+    import math
+    linhas = sum(max(1, math.ceil(len(par) / max(largura_chars, 1))) for par in str(txt or "").split("\n"))
+    return max(minimo, 13.5 * linhas + 6)
+
+
 def fill(c):
     return PatternFill("solid", fgColor=c)
 
@@ -128,8 +135,10 @@ def gerar_excel(res: dict, saida, mudancas: pd.DataFrame | None = None) -> None:
     B = B.sort_values("val", ascending=False)
     for i, x in enumerate(B.itertuples(), 5):
         aliq = "" if simples else (x.icms_aliq / 100 if x.icms_aliq not in ("", None) else "")
-        _linha(wbk, i, [x.cod, x.ean, x.desc, x.ncm, x.cest, x.fonte, x.icms_cst, aliq, x.pc, x.nat, x.cst_ibs, x.cc,
-                        (x.red / 100 if x.red not in ("", None) else ""), x.situacao, x.val, x.nv], i % 2 == 0, moeda=(15,), wrap=False)
+        ibs = (["", CC_PAGO, ""] if res.get("sem_cc") else
+               [x.cst_ibs, x.cc, (x.red / 100 if x.red not in ("", None) else "")])
+        _linha(wbk, i, [x.cod, x.ean, x.desc, x.ncm, x.cest, x.fonte, x.icms_cst, aliq, x.pc, x.nat, *ibs, x.situacao, x.val, x.nv],
+               i % 2 == 0, moeda=(15,), wrap=False)
         wbk.cell(i, 8).number_format = "0%"
         wbk.cell(i, 13).number_format = "0%"
         bg, fg = SIT[x.situacao]
@@ -182,6 +191,8 @@ def gerar_excel(res: dict, saida, mudancas: pd.DataFrame | None = None) -> None:
             ("Receita monofásica (sai da base de PIS/Cofins do DAS)", rs["receita_monofasica"], MOEDA,
              "Vendas de produtos que devem sair com CST 04 e ser segregados no PGDAS-D.")]) + [
             ("Produtos sem cClassTrib " + ("no relatório" if rs.get("so_cadastro") else "nas notas"), rs["sem_cclasstrib"], "0",
+             "O Simples passa a informar IBS/CBS nas notas em 2027. O código certo de cada produto vem no Cadastro atualizado."
+             if res.get("sem_cc") else
              "O Simples passa a informar IBS/CBS nas notas em 2027. O código certo de cada produto está na aba Bula completa."),
         ]
     else:
@@ -191,6 +202,9 @@ def gerar_excel(res: dict, saida, mudancas: pd.DataFrame | None = None) -> None:
             ("Imposto pago a menos no período (risco)", f'=SUMIFS({LC}!M5:M{4 + nL},{LC}!N5:N{4 + nL},"pago a menos*")', MOEDA,
              "ICMS e PIS/Cofins abaixo do devido. Risco de autuação."),
         ]
+    if res.get("sem_cc"):
+        rows += [("Produtos com IBS/CBS (cClassTrib) a definir ou ajustar", rs.get("cclasstrib_a_ajustar", 0), "0",
+                  "O código de IBS/CBS certo de cada produto, com a base legal, é entregue na planilha Cadastro atualizado.")]
     rows += [] if rs.get("so_cadastro") else [("Produtos com NCM diferente do fornecedor", rs["ncm_divergente"], "0",
               f"{rs['ncm_divergente_pis']} podem mudar o PIS/Cofins se o NCM do fornecedor estiver certo (conferir). Aba NCM x fornecedor (só aparece com as notas de compra na pasta).")]
     for i, (k, f, nf, obs) in enumerate(rows, 4):
@@ -206,7 +220,7 @@ def gerar_excel(res: dict, saida, mudancas: pd.DataFrame | None = None) -> None:
         o = r.cell(i, 4, obs)
         o.font = Font(name=AR, size=10, color="5D6480")
         o.alignment = Alignment(wrap_text=True, vertical="top")
-        r.row_dimensions[i].height = 30
+        r.row_dimensions[i].height = _altura(obs, 55)
     tab = res["base"]["tab"]
     n = 4 + len(rows) + 1
     notas = [
@@ -226,7 +240,7 @@ def gerar_excel(res: dict, saida, mudancas: pd.DataFrame | None = None) -> None:
         c = r.cell(j, 2, t)
         c.font = Font(name=AR, size=10, color="5D6480")
         c.alignment = Alignment(wrap_text=True, vertical="top")
-        r.row_dimensions[j].height = 42
+        r.row_dimensions[j].height = _altura(t, 72, 20)
     for ws_ in wb.worksheets:
         ws_.sheet_view.showGridLines = False
         ws_.page_setup.orientation = "landscape"
@@ -246,8 +260,37 @@ def _icms_txt(cst, aliq, simples):
         return f"CST {cst}"
 
 
+CC_PAGO = "Entregue no Cadastro atualizado"
+
+
+def _sem_cclasstrib(res: dict) -> dict:
+    """A Análise do cadastro não entrega o cClassTrib certo, nem a redução, nem dica que os revele: isso é o produto pago
+    (planilha Cadastro atualizado). Mostra só que o código de IBS/CBS precisa de ajuste."""
+    L, C, B = res["L"].copy(), res["C"].copy(), res["B"].copy()
+    ibs_L = L.campo.astype(str).str.startswith("IBS/CBS") if len(L) else pd.Series(dtype=bool)
+    ibs_C = C.campo.astype(str).str.startswith("IBS/CBS") if len(C) else pd.Series(dtype=bool)
+    if len(L):
+        L.loc[ibs_L, "certo"] = CC_PAGO
+        L.loc[ibs_L, "porque"] = ("O código de IBS/CBS (CST e cClassTrib) cadastrado não corresponde ao enquadramento do produto. "
+                                  "A partir de 2027 a Receita calcula o imposto do mês com este código (apuração assistida).")
+        L.loc[ibs_L, "lei"] = "LC 214/2025"
+    cods_ibs = (set(L[ibs_L].cod) if len(L) else set()) | (set(C[ibs_C].cod) if len(C) else set()) | \
+        set(B[B.cc.astype(str) != B.cc_atual.astype(str)].cod)
+    C = C[~ibs_C] if len(C) else C
+    corr = set(L.cod) if len(L) else set()
+    conf = set(C.cod) if len(C) else set()
+    B["situacao"] = B.cod.map(lambda x: "Corrigir" if x in corr else ("Conferir" if x in conf else "OK"))
+    for col in ("cc", "cst_ibs", "red", "cc_lei", "cc_motivo"):
+        B[col] = ""
+    rs = dict(res["resumo"], corrigir=int((B.situacao == "Corrigir").sum()), conferir=int((B.situacao == "Conferir").sum()),
+              ok=int((B.situacao == "OK").sum()), cclasstrib_a_ajustar=len(cods_ibs))
+    return dict(res, L=L, C=C, B=B, resumo=rs, sem_cc=True)
+
+
 def gerar_analise(res: dict, saida, mudancas=None) -> None:
-    """Análise do cadastro: como cada produto está hoje nas notas, com o diagnóstico (Resumo, Correções, Conferir...)."""
+    """Análise do cadastro: como cada produto está hoje nas notas, com o diagnóstico (Resumo, Correções, Conferir...).
+    Não traz o cClassTrib certo: ele só vai no Cadastro atualizado."""
+    res = _sem_cclasstrib(res)
     gerar_excel(res, saida, mudancas)
     wb = openpyxl.load_workbook(saida)
     rs, B = res["resumo"], res["B"].sort_values("val", ascending=False)
@@ -350,7 +393,7 @@ def gerar_atualizacao(res: dict, saida) -> int:
         o = r.cell(i, 4, obs)
         o.font = Font(name=AR, size=10, color="5D6480")
         o.alignment = Alignment(wrap_text=True, vertical="top")
-        r.row_dimensions[i].height = 30
+        r.row_dimensions[i].height = _altura(obs, 55)
     notas = [
         ("Como usar", "A aba Cadastro atualizado é o cadastro de cada produto como deve ficar no sistema da farmácia. As células em dourado são "
                       "as que mudam. Produtos marcados em \"Antes de aplicar\" precisam de conferência antes da alteração."),
@@ -368,7 +411,7 @@ def gerar_atualizacao(res: dict, saida) -> int:
         c = r.cell(j, 2, t)
         c.font = Font(name=AR, size=10, color="5D6480")
         c.alignment = Alignment(wrap_text=True, vertical="top")
-        r.row_dimensions[j].height = 42
+        r.row_dimensions[j].height = _altura(t, 72, 20)
     for ws_ in wb.worksheets:
         ws_.sheet_view.showGridLines = False
         ws_.page_setup.orientation = "landscape"

@@ -1,11 +1,12 @@
 {
-  "versao": "1.1.2",
+  "versao": "1.1.4",
   "publicado_em": "2026-12-14",
-  "pacote": "atualizacoes/sistema-1.1.2.zip",
-  "sha256": "71176cb20f4a22125d006d24b72e209184bab10221f2c18f599fb985c6c8e609",
+  "pacote": "atualizacoes/sistema-1.1.4.zip",
+  "sha256": "e3d2f387a7752693bade7b95cf3532876ab3fdc06604556248ae974e3cd8d237",
   "exige_pacote_completo": false,
   "notas": [
-    "Medicamento com código de barras fora da CMED passa a ser classificado pelo NCM (30.03, 30.04 e 3006.60): redução de 60%",
-    "Curativos, fitas e algodão (30.05) fora do Anexo IV deixam de ser tratados como medicamento"
+    "A tela não fica mais guardada no cache do Edge: as correções aparecem logo ao abrir (horário do Histórico em Brasília)",
+    "A Análise do cadastro não traz mais o cClassTrib certo, a redução nem a base legal de IBS/CBS: isso vai só no Cadastro atualizado",
+    "Textos longos do Resumo aparecem inteiros (altura da linha automática)"
   ]
 }

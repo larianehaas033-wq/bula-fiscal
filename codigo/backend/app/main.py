@@ -148,6 +148,7 @@ def analisar(nome: str, ped: Pedido):
         planilha = p / f"Analise do cadastro - {rotulo} - {mes}-{ano}.xlsx"
         relatorio.gerar_analise(res, planilha, mud)
         muda = None
+        res = relatorio._sem_cclasstrib(res)   # a tela da Análise também não mostra o cClassTrib certo
     res["resumo"]["tipo"] = ped.tipo
     res["resumo"]["produtos_que_mudam"] = muda
     arq_dom, avisos_dom = None, []
@@ -215,7 +216,8 @@ def atualizar():
 
 @app.get("/", response_class=HTMLResponse)
 def inicio():
-    return FileResponse(config.FRONTEND_DIR / "index.html")
+    # sem cache: o Edge guardava a tela antiga e a correção de uma versão nova não aparecia
+    return FileResponse(config.FRONTEND_DIR / "index.html", headers={"Cache-Control": "no-store, max-age=0"})
 
 
 @app.get("/icone.png")
