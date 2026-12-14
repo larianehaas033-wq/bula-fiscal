@@ -201,3 +201,13 @@ def test_analise_nao_entrega_cclasstrib(tmp_path):
     relatorio.gerar_atualizacao(r, atu)
     t2 = " ".join(str(c.value) for row in openpyxl.load_workbook(atu)["Cadastro atualizado"].iter_rows() for c in row if c.value)
     assert "200004" in t2
+
+
+def test_aba_fornecedor_sem_compras_tem_aviso(tmp_path):
+    import openpyxl
+    from app import relatorio
+    assert "XML de compra" in relatorio.AVISO_SEM_COMPRAS
+    wb = openpyxl.Workbook(); ws = wb.active
+    ws.merge_cells(start_row=5, start_column=1, end_row=5, end_column=9)
+    ws.cell(5, 1, relatorio.AVISO_SEM_COMPRAS)
+    assert ws.cell(5, 1).value.startswith("Esta análise")

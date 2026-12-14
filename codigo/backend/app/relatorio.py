@@ -21,6 +21,10 @@ NOTA_2027 = ("Alíquotas de 2027: CBS de 10,4% (referência de 10,5% fixada pela
              "PIS e Cofins deixam de existir em 1º/1/2027: os CSTs de PIS/Cofins desta planilha valem para as notas até 31/12/2026.")
 
 
+AVISO_SEM_COMPRAS = ("Esta análise foi feita sem as notas de compra (XML). Quando a farmácia enviar os XML de compra, "
+                     "cruzamos também o NCM do cadastro com o NCM do fornecedor, se for o caso.")
+
+
 def _sub_origem(rs: dict) -> str:
     """Período das notas ou, quando a fonte é só o cadastro do sistema, a data do relatório."""
     if rs.get("so_cadastro"):
@@ -156,6 +160,12 @@ def gerar_excel(res: dict, saida, mudancas: pd.DataFrame | None = None) -> None:
     _cab(wn, 4, H4, W4)
     for i, x in enumerate(N.itertuples(), 5):
         _linha(wn, i, [x.cod, x.ean, x.desc, x.ncm_venda, x.ncm_compra, x.pc_venda, x.pc_forn, x.val, x.efeito], i % 2 == 0, moeda=(8,))
+    if not len(N):
+        wn.merge_cells(start_row=5, start_column=1, end_row=5, end_column=len(H4))
+        c = wn.cell(5, 1, AVISO_SEM_COMPRAS if not rs.get("compras_itens") else "Nenhum produto com NCM diferente do fornecedor.")
+        c.font = Font(name=AR, size=10, italic=True)
+        c.alignment = Alignment(wrap_text=True, vertical="center")
+        wn.row_dimensions[5].height = 32
     wn.freeze_panes = "D5"
 
     # Mudanças em relação ao mês anterior
@@ -206,7 +216,7 @@ def gerar_excel(res: dict, saida, mudancas: pd.DataFrame | None = None) -> None:
         rows += [("Produtos com IBS/CBS (cClassTrib) a definir ou ajustar", rs.get("cclasstrib_a_ajustar", 0), "0",
                   "O código de IBS/CBS certo de cada produto, com a base legal, é entregue na planilha Cadastro atualizado.")]
     rows += [] if rs.get("so_cadastro") else [("Produtos com NCM diferente do fornecedor", rs["ncm_divergente"], "0",
-              f"{rs['ncm_divergente_pis']} podem mudar o PIS/Cofins se o NCM do fornecedor estiver certo (conferir). Aba NCM x fornecedor (só aparece com as notas de compra na pasta).")]
+              f"{rs['ncm_divergente_pis']} podem mudar o PIS/Cofins se o NCM do fornecedor estiver certo (conferir). Aba NCM x fornecedor (preenchida quando houver notas de compra na pasta).")]
     for i, (k, f, nf, obs) in enumerate(rows, 4):
         a = r.cell(i, 1, k)
         a.font = Font(name=AR, bold=True, size=11, color="5D6480")
@@ -295,6 +305,7 @@ def gerar_analise(res: dict, saida, mudancas=None) -> None:
     wb = openpyxl.load_workbook(saida)
     rs, B = res["resumo"], res["B"].sort_values("val", ascending=False)
     simples = rs["regime"] == "simples"
+    cad = bool(rs.get("so_cadastro"))
     ws = wb.create_sheet("Cadastro atual", 1)
     periodo = _sub_origem(rs)
     H = ["Código", "Código de barras", "Produto", "NCM", "CEST", "CFOP", "ICMS (CSOSN)" if simples else "ICMS", "PIS/Cofins CST",
@@ -304,8 +315,8 @@ def gerar_analise(res: dict, saida, mudancas=None) -> None:
                                                  "tributação que saiu nas NFC-e/NF-e do mês (a mais usada de cada produto)"))
     _cab(ws, 4, H, [11, 15, 34, 11, 10, 8, 14, 10, 10, 11, 12, 14, 9])
     for i, x in enumerate(B.itertuples(), 5):
-        _linha(ws, i, [x.cod, x.ean, x.desc, x.ncm_atual, x.cest, x.cfop, _icms_txt(x.icms_atual, x.aliq_atual, simples), x.pc_atual,
-                       x.cst_ibs_atual or "vazio", x.cc_atual or "vazio", x.situacao, x.val, x.nv], i % 2 == 0, moeda=(12,), wrap=False)
+        _linha(ws, i, [x.cod, x.ean, x.desc, x.ncm_atual, x.cest, None if cad else x.cfop, _icms_txt(x.icms_atual, x.aliq_atual, simples), x.pc_atual,
+                       x.cst_ibs_atual or "vazio", x.cc_atual or "vazio", x.situacao, None if cad else x.val, None if cad else x.nv], i % 2 == 0, moeda=(12,), wrap=False)
         bg, fg = SIT[x.situacao]
         ws.cell(i, 11).fill = fill(bg)
         ws.cell(i, 11).font = Font(name=AR, size=10, bold=True, color=fg)
