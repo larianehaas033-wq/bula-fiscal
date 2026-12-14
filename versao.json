@@ -2,12 +2,13 @@
   "versao": "1.1.0",
   "publicado_em": "2026-12-14",
   "pacote": "atualizacoes/sistema-1.1.0.zip",
-  "sha256": "3c051d6db53aa8899e93aaae0b141e6953a94dfc11f715c7212b5067c4f75666",
+  "sha256": "39732a572cea9ce568d2570f33b4d38e4364aedafb522c5733034310818c33b6",
   "exige_pacote_completo": false,
   "notas": [
     "Lê a Relação de Produtos exportada do Trier (Excel): confere o cadastro inteiro sem precisar de notas",
     "Alíquotas de 2027: CBS 10,4% (referência 10,5%, Resolução SF 61/2026) e IBS 0,1%",
-    "Órteses (9021.10) e próteses passam para alíquota zero (Anexo XII, 200004); absorventes para alíquota zero (art. 147, 200013); fraldas 200035",
-    "Lenço umedecido (3401.11.90) e absorvente geriátrico vão para Conferir; NCM 30.02 renumerado vai para Conferir no PIS/Cofins"
+    "Anexo XIV revogado pela LC 227/2026: medicamento registrado fica com 60% (200032) até a lista de alíquota zero do art. 146",
+    "Órteses (9021.10) e próteses: alíquota zero (Anexo XII, 200004); absorventes: alíquota zero (art. 147, 200013); fraldas 200035",
+    "Lenço umedecido, absorvente geriátrico e NCM 30.02 renumerado vão para Conferir"
   ]
 }
