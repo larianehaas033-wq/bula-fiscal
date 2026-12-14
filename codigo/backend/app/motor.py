@@ -324,7 +324,7 @@ def analisar(d: pd.DataFrame, cnpj: str, regime: str, farm: str) -> dict:
         elif ncm in base["anexo4"] and not A4_MISTO.match(ncm):
             certo, red, motivo, lei = "200030", 60, "Dispositivo médico do Anexo IV: redução de 60%.", "LC 214/2025, art. 131 e Anexo IV"
         elif re.match(r"^300[1-6]", ncm):
-            conf("IBS/CBS", f"cClassTrib {cc or 'vazio'}", "200032 (ou 200009)", "NCM de medicamento, mas o código de barras não está na CMED. "
+            conf("IBS/CBS", f"cClassTrib {cc or 'vazio'}", "200032 (se registrado na Anvisa)", "NCM de medicamento, mas o código de barras não está na CMED. "
                  "Se for medicamento registrado na Anvisa, tem redução de 60% (ou alíquota zero, se constar da lista do art. 146, § 3º).")
         elif re.match(r"^330[34567]", ncm) and not _nao_cosm(desc):
             certo, red, motivo, lei = "000001", 0, "Perfumaria e cosméticos não têm redução de IBS e CBS.", "LC 214/2025"
