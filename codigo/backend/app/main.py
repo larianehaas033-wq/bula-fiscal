@@ -215,7 +215,8 @@ def atualizar():
 
 @app.get("/", response_class=HTMLResponse)
 def inicio():
-    return FileResponse(config.FRONTEND_DIR / "index.html")
+    # sem cache: o Edge guardava a tela antiga e a correção de uma versão nova não aparecia
+    return FileResponse(config.FRONTEND_DIR / "index.html", headers={"Cache-Control": "no-store, max-age=0"})
 
 
 @app.get("/icone.png")

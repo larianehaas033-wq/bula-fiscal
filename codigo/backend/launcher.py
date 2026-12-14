@@ -202,7 +202,7 @@ def main() -> None:
             porta = info["porta"]
             if _ativo(porta):
                 if _versao_em(porta) == config.VERSION:
-                    abrir_janela(f"http://127.0.0.1:{porta}/")
+                    abrir_janela(f"http://127.0.0.1:{porta}/?v={config.VERSION}")
                     return
                 # processo de uma versão anterior ficou aberto em segundo plano: encerra e sobe o novo
                 _encerrar(info.get("pid"), porta)
@@ -254,7 +254,7 @@ def main() -> None:
             except FileNotFoundError:
                 pass
         return
-    janela = abrir_janela(f"http://127.0.0.1:{porta}/")
+    janela = abrir_janela(f"http://127.0.0.1:{porta}/?v={config.VERSION}")
     try:
         if janela is not None:
             janela.wait()
