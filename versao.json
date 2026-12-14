@@ -1,10 +1,11 @@
 {
-  "versao": "1.1.1",
+  "versao": "1.1.2",
   "publicado_em": "2026-12-14",
-  "pacote": "atualizacoes/sistema-1.1.1.zip",
-  "sha256": "2351d7f455d8ba4919939b93b2aecaa944be697f92c900bd9972797f6808a3d8",
+  "pacote": "atualizacoes/sistema-1.1.2.zip",
+  "sha256": "71176cb20f4a22125d006d24b72e209184bab10221f2c18f599fb985c6c8e609",
   "exige_pacote_completo": false,
   "notas": [
-    "Histórico mostra a data e a hora no horário de Brasília (antes aparecia em UTC, 3 horas a mais)"
+    "Medicamento com código de barras fora da CMED passa a ser classificado pelo NCM (30.03, 30.04 e 3006.60): redução de 60%",
+    "Curativos, fitas e algodão (30.05) fora do Anexo IV deixam de ser tratados como medicamento"
   ]
 }
