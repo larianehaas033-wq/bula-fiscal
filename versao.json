@@ -2,9 +2,10 @@
   "versao": "1.1.5",
   "publicado_em": "2026-12-14",
   "pacote": "atualizacoes/sistema-1.1.5.zip",
-  "sha256": "6fcd3cbabd56a3bc034b9a1729684a260d7806a0ab2795fffd6810c7dbf5e57c",
+  "sha256": "a06f4761bb253d13434c00dcb18fd615a790c4234c166cf3e7fc316321ea82e9",
   "exige_pacote_completo": false,
   "notas": [
-    "A opção do arquivo do Domínio (e as contas de estoque) só aparece para Presumido/Real com notas; some no Simples e no cadastro do Trier"
+    "A opção do arquivo do Domínio (e as contas de estoque) só aparece para Presumido/Real com notas; some no Simples e no cadastro do Trier",
+    "Rótulo das contas de estoque reescrito, sem repetição"
   ]
 }
