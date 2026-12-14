@@ -1,12 +1,10 @@
 {
-  "versao": "1.1.4",
+  "versao": "1.1.5",
   "publicado_em": "2026-12-14",
-  "pacote": "atualizacoes/sistema-1.1.4.zip",
-  "sha256": "e3d2f387a7752693bade7b95cf3532876ab3fdc06604556248ae974e3cd8d237",
+  "pacote": "atualizacoes/sistema-1.1.5.zip",
+  "sha256": "6fcd3cbabd56a3bc034b9a1729684a260d7806a0ab2795fffd6810c7dbf5e57c",
   "exige_pacote_completo": false,
   "notas": [
-    "A tela não fica mais guardada no cache do Edge: as correções aparecem logo ao abrir (horário do Histórico em Brasília)",
-    "A Análise do cadastro não traz mais o cClassTrib certo, a redução nem a base legal de IBS/CBS: isso vai só no Cadastro atualizado",
-    "Textos longos do Resumo aparecem inteiros (altura da linha automática)"
+    "A opção do arquivo do Domínio (e as contas de estoque) só aparece para Presumido/Real com notas; some no Simples e no cadastro do Trier"
   ]
 }

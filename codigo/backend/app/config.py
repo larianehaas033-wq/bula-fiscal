@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 
 APP_NAME = "BulaFiscal"
-VERSION = "1.1.4"
+VERSION = "1.1.5"
 
 REPO = "larianehaas033-wq/bula-fiscal"
 REPO_RAW = f"https://raw.githubusercontent.com/{REPO}/main"

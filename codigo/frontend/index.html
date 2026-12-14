@@ -91,7 +91,7 @@ function form(){
   <label>Regime tributário ${i.crt?'(CRT '+i.crt+' nas notas'+(i.crt==='3'?': regime normal — escolha Presumido ou Real':'')+')':''}</label>
   <div class="reg">${Object.entries(REG).map(([k,v])=>`<label><input type="radio" name="reg" value="${k}" ${i.regime===k?'checked':''} onchange="dom()">${v}</label>`).join('')}</div>
   <div class="linha" style="margin-top:14px"><div id="domBox"><label><input type="checkbox" id="fDom" checked> Junto com o cadastro atualizado, gerar o arquivo de importação para o Domínio (nova vigência no mês)</label>
-  <label>Contas de estoque (em seu poder, em poder de terceiros, de terceiros)</label><input id="fCont" value="${i.contas||'54,55,55'}" size="12"></div></div>
+  <label>Contas de estoque no Domínio: em seu poder, em poder de terceiros e de terceiros em seu poder (a mesma conta pode repetir)</label><input id="fCont" value="${i.contas||'54,55,55'}" size="12"></div></div>
   ${(i.avisos||[]).length?'<div class="aviso">'+i.avisos.join('<br>')+'</div>':''}
   ${i.so_cadastro?'<div class="aviso">Só o cadastro de produtos do sistema nesta pasta, sem notas fiscais: a Bula confere NCM, CSOSN/CST e PIS/Cofins de cada produto e mostra o cClassTrib que cada um deve ter. O impacto em R$ precisa das notas do mês.</div>':''}
   ${i.notas_compra||i.so_cadastro?'':'<div class="aviso">Sem notas de compra na pasta: a aba NCM x fornecedor e a conferência de ICMS-ST ficam vazias. Baixe na SEFAZ a planilha DF-e de itens das NF-e (destinatária).</div>'}
@@ -100,8 +100,9 @@ function form(){
     <button class="pri" id="go_analise" onclick="analisar('analise')">Analisar meu cadastro</button></div>
    <div class="opc"><b>2. Cadastro atualizado</b><p>Como cada produto deve ficar depois das correções, já com cClassTrib e IBS/CBS para a reforma tributária, e a base legal.</p>
     <button class="ouro" id="go_atualizacao" onclick="analisar('atualizacao')">Gerar cadastro atualizado</button></div></div>`;dom()}
+// arquivo do Domínio: só para Presumido/Real com notas (cliente da contabilidade). No Simples e no cadastro do Trier, some
 function dom(){const r=document.querySelector('input[name=reg]:checked');const b=$('#domBox');if(!b)return;
- b.style.opacity=r&&r.value==='simples'?.45:1;$('#fDom').disabled=r&&r.value==='simples'}
+ const nao=(r&&r.value==='simples')||(ident&&ident.so_cadastro);b.style.display=nao?'none':'';$('#fDom').disabled=nao}
 async function analisar(tipo){
   const r=document.querySelector('input[name=reg]:checked');if(!r){alert('Escolha o regime tributário da farmácia.');return}
   const b=$('#go_'+tipo),txt=b.textContent;document.querySelectorAll('.opc button').forEach(e=>e.disabled=true);b.innerHTML='<span class="spin"></span>Analisando…';$('#res').innerHTML='';
