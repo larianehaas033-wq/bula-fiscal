@@ -323,9 +323,15 @@ def analisar(d: pd.DataFrame, cnpj: str, regime: str, farm: str) -> dict:
                  "descrição o produto se enquadra.")
         elif ncm in base["anexo4"] and not A4_MISTO.match(ncm):
             certo, red, motivo, lei = "200030", 60, "Dispositivo médico do Anexo IV: redução de 60%.", "LC 214/2025, art. 131 e Anexo IV"
-        elif re.match(r"^300[1-6]", ncm):
-            conf("IBS/CBS", f"cClassTrib {cc or 'vazio'}", "200032 (se registrado na Anvisa)", "NCM de medicamento, mas o código de barras não está na CMED. "
-                 "Se for medicamento registrado na Anvisa, tem redução de 60% (ou alíquota zero, se constar da lista do art. 146, § 3º).")
+        elif re.match(r"^(3003|3004|300660)", ncm):
+            # medicamento pelo NCM (30.03, 30.04 e contraceptivos 3006.60), código de barras fora da CMED: a Lariane decidiu
+            # (14/12/2026) classificar pelo NCM, com a ressalva escrita na planilha
+            certo, red, lei = "200032", 60, "LC 214/2025, art. 133"
+            motivo = ("Medicamento pelo NCM (o código de barras não está na lista CMED atual): redução de 60% de IBS e CBS, desde que "
+                      "registrado na Anvisa.")
+        elif ncm.startswith("3002"):
+            conf("IBS/CBS", f"cClassTrib {cc or 'vazio'}", "200053 (soro ou vacina) ou 200032",
+                 "Posição 30.02 fora da CMED: soros e vacinas têm alíquota zero (art. 146, § 1º, III); outros medicamentos registrados, 60%.")
         elif re.match(r"^330[34567]", ncm) and not _nao_cosm(desc):
             certo, red, motivo, lei = "000001", 0, "Perfumaria e cosméticos não têm redução de IBS e CBS.", "LC 214/2025"
         else:

@@ -171,3 +171,12 @@ def test_anexo_xiv_revogado_medicamento_fica_60_e_vai_para_conferir():
     r = motor.analisar(d, "1", "simples", "T")
     assert r["B"].iloc[0].cc == "200032"
     assert "1" in set(r["C"].cod)
+
+
+def test_medicamento_fora_da_cmed_classifica_pelo_ncm():
+    from app.motor import analisar
+    d = pd.DataFrame([_item(cProd="1", xProd="ATORVASTATINA 40MG 30CP REV", NCM="30049099", CST_PIS="04", cEAN="7890000000001"),
+                      _item(cProd="2", xProd="CUR BAND-AID TR 40UN", NCM="30051090", CST_PIS="49", cEAN="7890000000002")])
+    r = analisar(d, "1", "simples", "T")
+    cc = dict(zip(r["B"].cod, r["B"].cc))
+    assert cc["1"] == "200032" and cc["2"] == "000001"
