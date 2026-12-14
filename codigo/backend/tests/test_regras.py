@@ -1,3 +1,4 @@
+import re
 import sys
 from pathlib import Path
 
@@ -85,7 +86,7 @@ def test_duas_planilhas(tmp_path):
     B = pd.DataFrame([dict(cod="1", ean="789", desc="DIPIRONA 500MG", ncm="30049099", cest="1300200", un="UN", fonte="xml",
                            icms_cst="102", icms_aliq="", pc="04", nat="", cst_ibs="200", cc="200009", red=100, val=10.0, nv=2,
                            ncm_atual="30049099", pc_atual="04", icms_atual="102", cc_atual="", aliq_atual=0, cst_ibs_atual="",
-                           cfop="5102", pc_lei="Lei 10.147/2000", cc_lei="LC 214/2025, Anexo XIV", cc_motivo="", situacao="OK")])
+                           cfop="5102", pc_lei="Lei 10.147/2000", cc_lei="LC 214/2025, art. 146", cc_motivo="", situacao="OK")])
     res = dict(B=B, L=pd.DataFrame(), C=pd.DataFrame(columns=["cod"]), N=pd.DataFrame(),
                resumo=dict(regime="simples", farmacia="Teste", meses=["2026-11"]))
     out = tmp_path / "atu.xlsx"
@@ -159,3 +160,14 @@ def test_leitura_relacao_de_produtos_trier(tmp_path):
     assert bool(d[d.cProd == "1"].iloc[0].inativo)
     ident = leitura.identificar(d)
     assert ident["so_cadastro"] and ident["regime_sugerido"] == "simples" and ident["competencia"] == "2026-12"
+
+
+def test_anexo_xiv_revogado_medicamento_fica_60_e_vai_para_conferir():
+    from app import motor
+    base = motor.dados_base()
+    ean, cm = next((e, c) for e, c in base["cmed"].items()
+                   if c["subst"] and all(motor.norm(s) in base["xiv"] for s in re.split(r";|\+", c["subst"]) if s.strip()))
+    d = pd.DataFrame([_item(cProd="1", xProd=cm["produto"][:30], NCM="30049099", CST_PIS="04", cEAN=ean)])
+    r = motor.analisar(d, "1", "simples", "T")
+    assert r["B"].iloc[0].cc == "200032"
+    assert "1" in set(r["C"].cod)

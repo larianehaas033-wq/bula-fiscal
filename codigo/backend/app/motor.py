@@ -7,7 +7,7 @@ Regimes:
   real      Lucro Real (PIS 1,65% e Cofins 7,6%): CST e natureza da receita de PIS/Cofins, ICMS de SC.
 
 Fontes: CMED/Anvisa (lista PIS/Cofins, ICMS 0%, Confaz 87, substância), tabelas da Calculadora de Tributos da
-Receita Federal (NCM vigente, Anexos IV, VIII e XIV, NCMs com redução de IBS/CBS) e legislação federal e de SC.
+Receita Federal (NCM vigente, Anexos IV, VIII e XII, NCMs com redução de IBS/CBS; o Anexo XIV, revogado pela LC 227/2026, só serve de alerta) e legislação federal e de SC.
 """
 from __future__ import annotations
 
@@ -284,14 +284,21 @@ def analisar(d: pd.DataFrame, cnpj: str, regime: str, farm: str) -> dict:
         cst_b = _moda(g.CST_IBS)
         certo, red, motivo, lei = None, None, "", "LC 214/2025; tabela cClassTrib"
         if c:
+            # LC 227/2026 revogou o Anexo XIV (lista de substâncias com alíquota zero). Desde 14/1/2026 a alíquota zero vale para o
+            # medicamento destinado, pelo registro, às linhas do art. 146 (doenças raras, oncologia, diabetes, Farmácia Popular...)
+            # que constar da lista do ato conjunto MF/CGIBS (art. 146, § 3º). Sem essa lista, o certo pela lei é a redução de 60%.
             subs = [norm(s) for s in re.split(r";|\+", c["subst"]) if s.strip()]
-            if subs and all(s in base["xiv"] for s in subs):
-                certo, red, motivo = ("200053" if ncm.startswith("3002") else "200009"), 100, "Medicamento com substância do Anexo XIV: alíquota zero de IBS e CBS."
-                lei = "LC 214/2025, art. 146 e Anexo XIV"
-            else:
-                certo, red, motivo, lei = "200032", 60, "Medicamento registrado na Anvisa: redução de 60% de IBS e CBS.", "LC 214/2025, art. 133"
-                if any(s in base["xiv"] for s in subs):
-                    conf("IBS/CBS", f"cClassTrib {cc or 'vazio'}", "200009 ou 200032", "Associação em que só parte das substâncias está no Anexo XIV (alíquota zero). Conferir o enquadramento.")
+            certo, red, motivo, lei = ("200032", 60, "Medicamento registrado na Anvisa: redução de 60% de IBS e CBS.",
+                                       "LC 214/2025, art. 133")
+            if ncm.startswith("3002"):
+                conf("IBS/CBS", f"cClassTrib {cc or 'vazio'}", "200053 (se for soro ou vacina) ou 200032",
+                     "Soros e vacinas têm alíquota zero (art. 146, § 1º, III, redação da LC 227/2026), conforme a classificação sanitária. "
+                     "Conferir no registro da Anvisa se o produto é soro ou vacina.")
+            elif subs and any(s in base["xiv"] for s in subs):
+                conf("IBS/CBS", f"cClassTrib {cc or 'vazio'}", "200032 hoje; 200009 se entrar na lista do art. 146",
+                     "A substância estava no antigo Anexo XIV (alíquota zero), revogado pela LC 227/2026. Agora a alíquota zero depende da "
+                     "lista de medicamentos do ato conjunto do Ministério da Fazenda e do Comitê Gestor (art. 146, § 3º). Enquanto o produto "
+                     "não constar dessa lista, vale a redução de 60%.")
         elif ncm == "96190000" and FRALDA.search(norm(desc)):
             certo, red, motivo, lei = "200035", 60, "Fralda (Anexo VIII, item 7): redução de 60%.", "LC 214/2025, art. 136 e Anexo VIII"
         elif ncm == "96190000" and MENSTRUAL.search(norm(desc)) and not NAO_MENSTRUAL.search(norm(desc)):
@@ -318,7 +325,7 @@ def analisar(d: pd.DataFrame, cnpj: str, regime: str, farm: str) -> dict:
             certo, red, motivo, lei = "200030", 60, "Dispositivo médico do Anexo IV: redução de 60%.", "LC 214/2025, art. 131 e Anexo IV"
         elif re.match(r"^300[1-6]", ncm):
             conf("IBS/CBS", f"cClassTrib {cc or 'vazio'}", "200032 (ou 200009)", "NCM de medicamento, mas o código de barras não está na CMED. "
-                 "Se for medicamento registrado na Anvisa, tem redução de 60% (ou alíquota zero, se a substância estiver no Anexo XIV).")
+                 "Se for medicamento registrado na Anvisa, tem redução de 60% (ou alíquota zero, se constar da lista do art. 146, § 3º).")
         elif re.match(r"^330[34567]", ncm) and not _nao_cosm(desc):
             certo, red, motivo, lei = "000001", 0, "Perfumaria e cosméticos não têm redução de IBS e CBS.", "LC 214/2025"
         else:
