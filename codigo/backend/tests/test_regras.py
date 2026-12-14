@@ -1,3 +1,4 @@
+import re
 import sys
 from pathlib import Path
 
@@ -85,10 +86,88 @@ def test_duas_planilhas(tmp_path):
     B = pd.DataFrame([dict(cod="1", ean="789", desc="DIPIRONA 500MG", ncm="30049099", cest="1300200", un="UN", fonte="xml",
                            icms_cst="102", icms_aliq="", pc="04", nat="", cst_ibs="200", cc="200009", red=100, val=10.0, nv=2,
                            ncm_atual="30049099", pc_atual="04", icms_atual="102", cc_atual="", aliq_atual=0, cst_ibs_atual="",
-                           cfop="5102", pc_lei="Lei 10.147/2000", cc_lei="LC 214/2025, Anexo XIV", cc_motivo="", situacao="OK")])
+                           cfop="5102", pc_lei="Lei 10.147/2000", cc_lei="LC 214/2025, art. 146", cc_motivo="", situacao="OK")])
     res = dict(B=B, L=pd.DataFrame(), C=pd.DataFrame(columns=["cod"]), N=pd.DataFrame(),
                resumo=dict(regime="simples", farmacia="Teste", meses=["2026-11"]))
     out = tmp_path / "atu.xlsx"
     assert relatorio.gerar_atualizacao(res, out) == 1
     ws = openpyxl.load_workbook(out)["Cadastro atualizado"]
     assert ws.cell(5, 11).value == "200009" and "cClassTrib vazio → 200009" in ws.cell(5, 13).value
+
+
+def _item(**k):
+    base = dict(cancelada=False, mod="65", tpNF="1", emit="1", dest="", crt="1", cEAN="", CEST="", CFOP="5102", uCom="UN", qCom=1.0,
+                vDesc=0.0, icmsGrp="ICMSSN102", CST_ICMS="102", pICMS=0.0, vICMS=0.0, vBC=0.0, vICMSST=0.0, pPIS=0.0, vPIS=0.0,
+                CST_COF="", vCOF=0.0, CST_IBS="", cClassTrib="", bcIBS=0.0, vCBS=0.0, vIBSUF=0.0, vIBSMun=0.0, fonte="xml",
+                nome_emit="", dhEmi="2026-12-05", nNF="1", CST_PIS="49", vProd=10.0)
+    base.update(k)
+    base.setdefault("chave", "K" + k["cProd"])
+    return base
+
+
+def test_ibs_cbs_ortese_absorvente_fralda_lenco():
+    from app.motor import analisar
+    d = pd.DataFrame([
+        _item(cProd="1", xProd="JOELHEIRA MERCUR NEO OR PR M 1", NCM="90211010"),
+        _item(cProd="2", xProd="ABS INTIMUS 2X1 SUA AB 8UN", NCM="96190000"),
+        _item(cProd="3", xProd="FR MILI L&C JUMBO XG 22UN", NCM="96190000"),
+        _item(cProd="4", xProd="ABS MATURITA AD 16UN", NCM="96190000"),
+        _item(cProd="5", xProd="LENCOS UMED HUGGIES 48UN", NCM="34011190", CST_PIS="04"),
+        _item(cProd="6", xProd="SAB DOVE ORIGINAL 90G", NCM="34011190"),
+    ])
+    r = analisar(d, "1", "simples", "T")
+    cc = dict(zip(r["B"].cod, r["B"].cc))
+    assert cc["1"] == "200004"            # Anexo XII (alíquota zero), não Anexo IV
+    assert cc["2"] == "200013"            # absorvente: art. 147
+    assert cc["3"] == "200035"            # fralda: Anexo VIII
+    assert cc["6"] == "200035"            # sabonete: Anexo VIII
+    conf = set(r["C"].cod)
+    assert {"4", "5"} <= conf             # absorvente geriátrico e lenço umedecido: conferir
+
+
+def test_3002_renumerado_vai_para_conferir():
+    from app.motor import analisar
+    d = pd.DataFrame([_item(cProd="1", xProd="TESTE COVID-19 ECO AG 1UN", NCM="30021590", CST_PIS="04")])
+    r = analisar(d, "1", "simples", "T")
+    assert not len(r["L"]) or "1" not in set(r["L"].cod)
+    assert "1" in set(r["C"].cod)
+
+
+def test_leitura_relacao_de_produtos_trier(tmp_path):
+    import openpyxl
+    from app import leitura
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.append(["JAVA-CQ/COMERCIAL - FARMACIA TESTE"])
+    ws.append([None] * 15 + ["Data: ", None, None, __import__("datetime").datetime(2026, 12, 11, 19, 18)])
+    ws.append(["Relação de Produtos"])
+    ws.append(["Código ", None, None, " Descrição Produto", None, None, "Laboratório", None, "Fator", "Lista", None, None, "ICMS",
+               "Cód. Barras", "ICMS da últ.", None, None, "CST /", None, "CST PIS /", "NCM", None, "CEST"])
+    ws.append(["Reduz. ", None, None, None, None, None, None, None, "Comp", "P/C", None, None, None, None, "compra", None, None, "CSOSN",
+               None, "COFINS"])
+    ws.append([533, None, None, "   ALDACTONE 25MG 30CP", None, None, "PFIZER", None, 1, "POSITIVA", None, None, 17, 7891268100211, None,
+               None, None, "102", None, "004", "30043220", None, "1300100"])
+    ws.append([1, None, None, "   (*)PRODUTO INATIVO", None, None, "", None, 1, "NEUTRA", None, None, 17, None, None, None, None, "102",
+               None, "049", "21069030", None, ""])
+    ws.append(["Total de Itens: ", None, None, "2"])
+    f = tmp_path / "relacao de produtos.xlsx"
+    wb.save(f)
+    assert leitura.eh_trier_produtos(f)
+    d, info = leitura.ler_pasta(tmp_path)
+    assert len(d) == 2 and info["cadastro"]["nome"] == "FARMACIA TESTE"
+    a = d[d.cProd == "533"].iloc[0]
+    assert (a.NCM, a.CST_ICMS, a.CST_PIS, a.cEAN, a.CEST) == ("30043220", "102", "04", "7891268100211", "1300100")
+    assert bool(d[d.cProd == "1"].iloc[0].inativo)
+    ident = leitura.identificar(d)
+    assert ident["so_cadastro"] and ident["regime_sugerido"] == "simples" and ident["competencia"] == "2026-12"
+
+
+def test_anexo_xiv_revogado_medicamento_fica_60_e_vai_para_conferir():
+    from app import motor
+    base = motor.dados_base()
+    ean, cm = next((e, c) for e, c in base["cmed"].items()
+                   if c["subst"] and all(motor.norm(s) in base["xiv"] for s in re.split(r";|\+", c["subst"]) if s.strip()))
+    d = pd.DataFrame([_item(cProd="1", xProd=cm["produto"][:30], NCM="30049099", CST_PIS="04", cEAN=ean)])
+    r = motor.analisar(d, "1", "simples", "T")
+    assert r["B"].iloc[0].cc == "200032"
+    assert "1" in set(r["C"].cod)

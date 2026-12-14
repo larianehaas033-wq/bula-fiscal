@@ -16,6 +16,19 @@ SIT = {"OK": ("E3F1E9", "1F6B43"), "Corrigir": ("FBE3E1", "A3332B"), "Conferir":
 REGIMES = {"simples": "Simples Nacional", "presumido": "Lucro Presumido (PIS 0,65% e Cofins 3%)", "real": "Lucro Real (PIS 1,65% e Cofins 7,6%)"}
 
 
+NOTA_2027 = ("Alíquotas de 2027: CBS de 10,4% (referência de 10,5% fixada pela Resolução do Senado Federal nº 61/2026, DOU de "
+             "11/12/2026, menos 0,1 ponto) e IBS de 0,1% (0,05% estadual e 0,05% municipal), LC 214/2025, arts. 344 e 347. "
+             "PIS e Cofins deixam de existir em 1º/1/2027: os CSTs de PIS/Cofins desta planilha valem para as notas até 31/12/2026.")
+
+
+def _sub_origem(rs: dict) -> str:
+    """Período das notas ou, quando a fonte é só o cadastro do sistema, a data do relatório."""
+    if rs.get("so_cadastro"):
+        d = rs["meses"][0] if rs.get("meses") else ""
+        return f"cadastro de produtos do sistema (Trier), relatório de {d[5:7]}/{d[:4]}"
+    return ", ".join(pd.to_datetime(m + "-01").strftime("%m/%Y") for m in rs["meses"])
+
+
 def fill(c):
     return PatternFill("solid", fgColor=c)
 
@@ -61,8 +74,9 @@ def _linha(ws, r, vals, zebra, moeda=(), wrap=True):
 def gerar_excel(res: dict, saida, mudancas: pd.DataFrame | None = None) -> None:
     L, C, B, N, rs = res["L"], res["C"], res["B"], res["N"], res["resumo"]
     simples = rs["regime"] == "simples"
-    periodo = ", ".join(pd.to_datetime(m + "-01").strftime("%m/%Y") for m in rs["meses"])
-    sub = f"{rs['farmacia']} · {periodo} · {rs['produtos']} produtos vendidos · {REGIMES[rs['regime']]} · HGL Gestão Empresarial"
+    periodo = _sub_origem(rs)
+    sub = (f"{rs['farmacia']} · {periodo} · {rs['produtos']} produtos " + ("no cadastro" if rs.get("so_cadastro") else "vendidos")
+           + f" · {REGIMES[rs['regime']]} · HGL Gestão Empresarial")
     wb = openpyxl.Workbook()
 
     # Correções
@@ -153,18 +167,21 @@ def gerar_excel(res: dict, saida, mudancas: pd.DataFrame | None = None) -> None:
     nB, nL = len(B), max(len(L), 1)
     LC, BC = "'Correções'", "'Bula completa'"
     rows = [
-        ("Produtos vendidos no período", f"=COUNTA({BC}!A5:A{4 + nB})", "0", "Cada código de produto que saiu em pelo menos uma nota."),
-        ("Vendas analisadas", rs["vendas"], MOEDA, f"{rs['notas']} notas de venda, {rs['itens']} itens."),
+        (("Produtos no cadastro" if rs.get("so_cadastro") else "Produtos vendidos no período"), f"=COUNTA({BC}!A5:A{4 + nB})", "0",
+         "Cada produto da relação do sistema." if rs.get("so_cadastro") else "Cada código de produto que saiu em pelo menos uma nota."),
+        (("Fonte", "Cadastro", "@", "Relação de produtos exportada do sistema (Trier). Sem notas fiscais: o impacto em R$ não é calculado e "
+                                    "o cClassTrib atual não aparece no relatório.") if rs.get("so_cadastro") else
+         ("Vendas analisadas", rs["vendas"], MOEDA, f"{rs['notas']} notas de venda, {rs['itens']} itens.")),
         ("Produtos com algo a corrigir", f'=COUNTIF({BC}!N5:N{4 + nB},"Corrigir")', "0", "Aba Correções: o que está errado e como deve ficar."),
         ("Produtos para conferir", f'=COUNTIF({BC}!N5:N{4 + nB},"Conferir")', "0", "Dependem da descrição do produto ou de documento. Aba Conferir."),
         ("Produtos OK", f'=COUNTIF({BC}!N5:N{4 + nB},"OK")', "0", ""),
         ("Correções de prioridade alta", f'=COUNTIF({LC}!A5:A{4 + nL},"Alta")', "0", "Mudam o valor do imposto: corrigir primeiro."),
     ]
     if simples:
-        rows += [
+        rows += ([] if rs.get("so_cadastro") else [
             ("Receita monofásica (sai da base de PIS/Cofins do DAS)", rs["receita_monofasica"], MOEDA,
-             "Vendas de produtos que devem sair com CST 04 e ser segregados no PGDAS-D."),
-            ("Produtos sem cClassTrib nas notas", rs["sem_cclasstrib"], "0",
+             "Vendas de produtos que devem sair com CST 04 e ser segregados no PGDAS-D.")]) + [
+            ("Produtos sem cClassTrib " + ("no relatório" if rs.get("so_cadastro") else "nas notas"), rs["sem_cclasstrib"], "0",
              "O Simples passa a informar IBS/CBS nas notas em 2027. O código certo de cada produto está na aba Bula completa."),
         ]
     else:
@@ -174,7 +191,7 @@ def gerar_excel(res: dict, saida, mudancas: pd.DataFrame | None = None) -> None:
             ("Imposto pago a menos no período (risco)", f'=SUMIFS({LC}!M5:M{4 + nL},{LC}!N5:N{4 + nL},"pago a menos*")', MOEDA,
              "ICMS e PIS/Cofins abaixo do devido. Risco de autuação."),
         ]
-    rows += [("Produtos com NCM diferente do fornecedor", rs["ncm_divergente"], "0",
+    rows += [] if rs.get("so_cadastro") else [("Produtos com NCM diferente do fornecedor", rs["ncm_divergente"], "0",
               f"{rs['ncm_divergente_pis']} podem mudar o PIS/Cofins se o NCM do fornecedor estiver certo (conferir). Aba NCM x fornecedor (só aparece com as notas de compra na pasta).")]
     for i, (k, f, nf, obs) in enumerate(rows, 4):
         a = r.cell(i, 1, k)
@@ -200,6 +217,7 @@ def gerar_excel(res: dict, saida, mudancas: pd.DataFrame | None = None) -> None:
         ("Fontes", f"Notas fiscais e SPED da farmácia; tabela CMED/Anvisa; tabelas oficiais da Calculadora de Tributos da Receita Federal, base "
                    f"{tab['versao']} de {tab['dataVersao'][8:10]}/{tab['dataVersao'][5:7]}/{tab['dataVersao'][:4]}; legislação federal e de SC."),
         ("Regime considerado", REGIMES[rs["regime"]] + ("" if not simples else ": só o monofásico sai da base de PIS/Cofins do DAS; alíquota zero não se aplica.")),
+        ("Reforma em 2027", NOTA_2027),
     ]
     for j, (k, t) in enumerate(notas, n):
         r.cell(j, 1, k).font = Font(name=AR, bold=True, size=10, color=NAVY)
@@ -235,11 +253,12 @@ def gerar_analise(res: dict, saida, mudancas=None) -> None:
     rs, B = res["resumo"], res["B"].sort_values("val", ascending=False)
     simples = rs["regime"] == "simples"
     ws = wb.create_sheet("Cadastro atual", 1)
-    periodo = ", ".join(pd.to_datetime(m + "-01").strftime("%m/%Y") for m in rs["meses"])
+    periodo = _sub_origem(rs)
     H = ["Código", "Código de barras", "Produto", "NCM", "CEST", "CFOP", "ICMS (CSOSN)" if simples else "ICMS", "PIS/Cofins CST",
          "IBS/CBS CST", "cClassTrib", "Diagnóstico", "Vendas no período", "Nº de vendas"]
-    _topo(ws, len(H), "Análise do cadastro · Como os produtos estão hoje nas notas",
-          f"{rs['farmacia']} · {periodo} · tributação que saiu nas NFC-e/NF-e do mês (a mais usada de cada produto)")
+    _topo(ws, len(H), "Análise do cadastro · Como os produtos estão hoje " + ("no sistema" if rs.get("so_cadastro") else "nas notas"),
+          f"{rs['farmacia']} · {periodo} · " + ("tributação cadastrada no sistema" if rs.get("so_cadastro") else
+                                                 "tributação que saiu nas NFC-e/NF-e do mês (a mais usada de cada produto)"))
     _cab(ws, 4, H, [11, 15, 34, 11, 10, 8, 14, 10, 10, 11, 12, 14, 9])
     for i, x in enumerate(B.itertuples(), 5):
         _linha(ws, i, [x.cod, x.ean, x.desc, x.ncm_atual, x.cest, x.cfop, _icms_txt(x.icms_atual, x.aliq_atual, simples), x.pc_atual,
@@ -259,7 +278,7 @@ def gerar_atualizacao(res: dict, saida) -> int:
     Devolve quantos produtos mudam."""
     rs, B = res["resumo"], res["B"].sort_values("val", ascending=False)
     simples = rs["regime"] == "simples"
-    periodo = ", ".join(pd.to_datetime(m + "-01").strftime("%m/%Y") for m in rs["meses"])
+    periodo = _sub_origem(rs)
     sub = f"{rs['farmacia']} · {periodo} · {REGIMES[rs['regime']]} · HGL Gestão Empresarial"
     conferir = set(res["C"].cod) if len(res["C"]) else set()
     wb = openpyxl.Workbook()
@@ -338,6 +357,7 @@ def gerar_atualizacao(res: dict, saida) -> int:
         ("Reforma tributária", "O cClassTrib e o CST de IBS/CBS são os que a nota fiscal vai trazer em cada produto. "
                                + ("No Simples Nacional, o preenchimento passa a ser exigido em 2027." if simples else
                                   "A partir de 2027 a Receita calcula o imposto do mês com esses códigos (apuração assistida).")),
+        ("Alíquotas 2027", NOTA_2027),
         ("Responsabilidade", "Recomendação técnica com a base legal indicada em cada linha. A alteração no sistema é feita e conferida pela "
                              "farmácia ou pelo fornecedor do sistema."),
     ]

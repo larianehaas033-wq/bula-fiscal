@@ -91,6 +91,10 @@ def identificar(nome: str):
     d, info = _ler(p)
     ident = leitura.identificar(d)
     salvo = historico.farmacia(nome) or {}
+    if ident.get("so_cadastro"):
+        return dict(ident, regime=salvo.get("regime") or ("simples" if ident.get("regime_sugerido") == "simples" else ""),
+                    contas=salvo.get("contas", "54,55,55"), avisos=info.get("avisos", []), fontes=info.get("fontes", {}),
+                    notas_venda=0, notas_compra=0, produtos_cadastro=int(len(d)), sped={})
     proprias = d[d.emit == ident.get("cnpj", "")] if len(d) else d
     compras = d[d.dest == ident.get("cnpj", "")] if len(d) else d
     return dict(ident, regime=salvo.get("regime") or ("simples" if ident.get("regime_sugerido") == "simples" else ""),
@@ -120,7 +124,7 @@ def analisar(nome: str, ped: Pedido):
     d, info = _ler(p)
     ident = leitura.identificar(d)
     if not ident.get("cnpj"):
-        raise HTTPException(400, "Não encontrei notas de venda da farmácia nesta pasta.")
+        raise HTTPException(400, "Não encontrei notas de venda nem a relação de produtos do sistema nesta pasta.")
     comp = ped.competencia or ident["competencia"]
     dd = d[(d.emit != ident["cnpj"]) | (d.dhEmi.str[:7] == comp)]
     farm = ped.nome or ident.get("nome") or nome

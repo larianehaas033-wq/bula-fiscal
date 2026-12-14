@@ -20,7 +20,8 @@ COLS = ["chave", "cancelada", "mod", "nNF", "dhEmi", "tpNF", "emit", "dest", "cr
         "CEST", "CFOP", "uCom", "qCom", "vProd", "vDesc", "icmsGrp", "CST_ICMS", "pICMS", "vICMS", "vBC", "vICMSST",
         "CST_PIS", "pPIS", "vPIS", "CST_COF", "vCOF", "CST_IBS", "cClassTrib", "bcIBS", "vCBS", "vIBSUF", "vIBSMun", "fonte",
         "nome_emit"]
-PRIORIDADE = {"xml": 0, "dfe": 1, "sped": 2}
+PRIORIDADE = {"xml": 0, "dfe": 1, "sped": 2, "cadastro": 3}
+CADASTRO = "CADASTRO"   # "emitente" das linhas que vêm do cadastro de produtos (sem nota fiscal)
 
 
 # ----------------------------------------------------------------------------- XML
@@ -149,6 +150,81 @@ def ler_dfe_itens(caminho: Path) -> list[dict]:
     return rows
 
 
+# ----------------------------------------------------------------------------- cadastro de produtos da Trier
+# Relatório "Relação de Produtos" (Rel_0087) do Trier/SGF exportado para Excel. Não tem nota fiscal nem cClassTrib:
+# cada produto vira uma linha "de cadastro" (sem valor) para o motor aplicar as mesmas regras do gabarito.
+TRIER_COLS = {"codigo": "CÓDIGO", "desc": "DESCRIÇÃO PRODUTO", "lab": "LABORATÓRIO", "fator": "FATOR", "lista": "LISTA",
+              "icms": "ICMS", "ean": "CÓD. BARRAS", "icms_compra": "ICMS DA ÚLT.", "cst": "CST /", "pis": "CST PIS /",
+              "ncm": "NCM", "cest": "CEST"}
+
+
+def _cab_trier(ws, max_linhas=40):
+    """Linha do cabeçalho e posição de cada coluna (o relatório usa células mescladas, então a posição muda)."""
+    for i, r in enumerate(ws.iter_rows(max_row=max_linhas, values_only=True)):
+        txt = [str(x).strip().upper() if x is not None else "" for x in r]
+        if "DESCRIÇÃO PRODUTO" in txt and "NCM" in txt and any(t.startswith("CST PIS") for t in txt):
+            pos = {}
+            for k, h in TRIER_COLS.items():
+                for j, t in enumerate(txt):
+                    if t == h.strip() or (h.endswith("/") and t.startswith(h[:-1].strip())) or (k == "icms_compra" and t.startswith("ICMS DA")):
+                        if k == "icms" and t != "ICMS":
+                            continue
+                        pos.setdefault(k, j)
+                        break
+            return i, pos
+    return None, {}
+
+
+def eh_trier_produtos(caminho: Path) -> bool:
+    try:
+        import openpyxl
+        wb = openpyxl.load_workbook(caminho, read_only=True)
+        ok = _cab_trier(wb.worksheets[0])[0] is not None
+        wb.close()
+        return ok
+    except Exception:
+        return False
+
+
+def ler_trier_produtos(caminho: Path) -> tuple[list[dict], dict]:
+    import openpyxl
+    wb = openpyxl.load_workbook(caminho, read_only=True)
+    ws = wb.worksheets[0]
+    lin, pos = _cab_trier(ws)
+    faltam = {"codigo", "desc", "ncm", "cst", "pis"} - set(pos)
+    if lin is None or faltam:
+        raise ValueError(f"Relação de produtos da Trier sem as colunas: {', '.join(sorted(faltam))}")
+    nome, data = "", ""
+    rows, ignorados = [], 0
+    for i, r in enumerate(ws.iter_rows(values_only=True)):
+        if i == 0 and r and r[0]:
+            nome = str(r[0]).split(" - ", 1)[-1].strip()
+        if i <= lin + 1:
+            if not data:
+                data = next((x.strftime("%Y-%m-%d") for x in r if hasattr(x, "strftime")), "")
+            continue
+        g = lambda k: r[pos[k]] if k in pos and pos[k] < len(r) else None
+        cod, desc = g("codigo"), _s(g("desc"))
+        if not isinstance(cod, (int, float)) or not desc:
+            ignorados += 1   # rodapé ("Total de Itens", "Página 1 de 1") e linhas em branco
+            continue
+        inativo = desc.startswith("(*)")
+        desc = desc.replace("(*)", "", 1).strip()
+        ncm = re.sub(r"\D", "", _s(g("ncm")))
+        cst = _s(g("cst"))
+        pis = _s(g("pis"))
+        rows.append(dict(
+            chave=f"CAD{_s(cod)}", cancelada=False, mod="65", nNF="", dhEmi=data or "2026-12-01", tpNF="1", emit=CADASTRO, dest="",
+            crt="1" if len(cst) == 3 else "3", nome_emit=nome, cProd=_s(cod), cEAN=_s(g("ean")), xProd=desc,
+            NCM=ncm.zfill(8) if ncm else "", CEST=re.sub(r"\D", "", _s(g("cest"))), CFOP="5102", uCom="UN", qCom=0.0,
+            vProd=0.0, vDesc=0.0, icmsGrp="", CST_ICMS=cst, pICMS=_n(g("icms")), vICMS=0.0, vBC=0.0, vICMSST=0.0,
+            CST_PIS=pis[-2:].zfill(2) if pis else "", pPIS=0.0, vPIS=0.0, CST_COF=pis[-2:].zfill(2) if pis else "", vCOF=0.0,
+            CST_IBS="", cClassTrib="", bcIBS=0.0, vCBS=0.0, vIBSUF=0.0, vIBSMun=0.0, fonte="cadastro",
+            lista_trier=_s(g("lista")).upper(), lab=_s(g("lab")), inativo=inativo))
+    wb.close()
+    return rows, dict(nome=nome, data=data, produtos=len(rows), inativos=sum(x["inativo"] for x in rows), colunas=pos)
+
+
 # ----------------------------------------------------------------------------- SPED Fiscal
 def _num(s: str) -> float:
     try:
@@ -220,6 +296,8 @@ def listar_arquivos(pasta: Path) -> list[dict]:
                 tipo = "Planilha DF-e (itens)"
             elif "dfe" in nome and "notas" in nome:
                 tipo = "Planilha DF-e (notas, sem itens)"
+            elif eh_trier_produtos(f):
+                tipo = "Cadastro de produtos (Trier)"
         if tipo:
             out.append(dict(nome=str(f.relative_to(pasta)), tipo=tipo, tamanho=f.stat().st_size))
     return out
@@ -227,6 +305,7 @@ def listar_arquivos(pasta: Path) -> list[dict]:
 
 def ler_pasta(pasta: Path) -> tuple[pd.DataFrame, dict]:
     rows, canc, speds, avisos = [], set(), [], []
+    cadastro = {}
     for f in sorted(pasta.rglob("*")):
         if not f.is_file() or f.name.startswith("~$"):
             continue
@@ -257,6 +336,10 @@ def ler_pasta(pasta: Path) -> tuple[pd.DataFrame, dict]:
                     speds.append((f.name, b))
             elif nome.endswith(".xlsx") and eh_dfe_itens(f):
                 rows.extend(ler_dfe_itens(f))
+            elif nome.endswith(".xlsx") and eh_trier_produtos(f):
+                r_cad, info_cad = ler_trier_produtos(f)
+                rows.extend(r_cad)
+                cadastro = info_cad
         except Exception as e:  # um arquivo ruim não derruba a análise
             avisos.append(f"{f.name}: {e}")
     info_sped = {}
@@ -278,13 +361,20 @@ def ler_pasta(pasta: Path) -> tuple[pd.DataFrame, dict]:
     d["NCM"] = d.NCM.astype(str).str.replace(r"\D", "", regex=True)
     d["cEAN"] = d.cEAN.replace({"SEM GTIN": ""})
     fontes = d.drop_duplicates("chave").fonte.value_counts().to_dict()
-    return d.reset_index(drop=True), dict(avisos=avisos, fontes=fontes, sped=info_sped)
+    return d.reset_index(drop=True), dict(avisos=avisos, fontes=fontes, sped=info_sped, cadastro=cadastro)
 
 
 def identificar(d: pd.DataFrame) -> dict:
     """CNPJ da farmácia (quem mais emite NFC-e / notas de saída), mês e regime pelo CRT."""
     if d.empty:
         return {}
+    if "fonte" in d and (d.fonte != "cadastro").sum() == 0:
+        cad = d[d.fonte == "cadastro"]
+        cst = Counter(len(x) for x in cad.CST_ICMS if x).most_common(1)
+        return dict(cnpj=CADASTRO, crt="", competencia=cad.dhEmi.iat[0][:7], meses=[cad.dhEmi.iat[0][:7]],
+                    nome=cad.nome_emit.iat[0] if "nome_emit" in cad else "", so_cadastro=True,
+                    regime_sugerido="simples" if cst and cst[0][0] == 3 else "")
+    d = d[d.fonte != "cadastro"] if "fonte" in d else d
     emis = d[(d.tpNF == "1") & (d["mod"] == "65")]
     base = emis if len(emis) else d[d.tpNF == "1"]
     cnpj = Counter(base.emit).most_common(1)[0][0] if len(base) else ""
