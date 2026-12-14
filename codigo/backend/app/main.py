@@ -152,7 +152,7 @@ def analisar(nome: str, ped: Pedido):
     res["resumo"]["tipo"] = ped.tipo
     res["resumo"]["produtos_que_mudam"] = muda
     arq_dom, avisos_dom = None, []
-    if atualizar and ped.gerar_dominio and ped.regime != "simples":
+    if atualizar and ped.gerar_dominio and ped.regime != "simples" and not ident.get("so_cadastro"):
         contas = tuple((ped.contas or "54,55,55").replace(" ", "").split(",")[:3])
         txt, avisos_dom = dominio.gerar(res["B"], ident["cnpj"], comp, contas if len(contas) == 3 else ("54", "55", "55"))
         pasta_dom = p / f"HGL_PRODUTOS_{mes}-{ano}"
