@@ -148,6 +148,7 @@ def analisar(nome: str, ped: Pedido):
         planilha = p / f"Analise do cadastro - {rotulo} - {mes}-{ano}.xlsx"
         relatorio.gerar_analise(res, planilha, mud)
         muda = None
+        res = relatorio._sem_cclasstrib(res)   # a tela da Análise também não mostra o cClassTrib certo
     res["resumo"]["tipo"] = ped.tipo
     res["resumo"]["produtos_que_mudam"] = muda
     arq_dom, avisos_dom = None, []
